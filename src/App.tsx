@@ -12,12 +12,13 @@ import Progress from './components/Progress';
 import Profile from './components/Profile';
 import { Toaster } from './components/ui/sonner';
 import { motion, AnimatePresence } from 'motion/react';
+import { Brain } from 'lucide-react';
 
 export default function App() {
   const [user, loading] = useAuthState(auth);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState('home');
-  const [isDark, setIsDark] = useState(() => {
+  const [isDark] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('theme') === 'dark' || 
         (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -28,10 +29,8 @@ export default function App() {
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
     } else {
       document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
     }
   }, [isDark]);
 
@@ -73,8 +72,20 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-screen bg-slate-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="flex flex-col items-center justify-center h-screen bg-background gap-4">
+        <motion.div
+           animate={{ 
+             scale: [1, 1.1, 1],
+             opacity: [0.5, 1, 0.5]
+           }}
+           transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+           className="w-20 h-20 rounded-3xl bg-primary/10 flex items-center justify-center text-primary"
+        >
+          <Brain size={40} />
+        </motion.div>
+        <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground animate-pulse">
+           Analyzing Curriculum...
+        </p>
       </div>
     );
   }
@@ -95,21 +106,21 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 pb-20 font-sans selection:bg-primary/20 transition-colors duration-300">
-      <div className="max-w-lg mx-auto min-h-screen bg-white dark:bg-zinc-900 relative shadow-xl overflow-hidden border-x border-slate-200 dark:border-zinc-800">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans selection:bg-primary/20">
+      <div className="max-w-[440px] mx-auto min-h-screen bg-background relative shadow-2xl overflow-hidden md:border-x border-border/50">
+        <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-between pointer-events-none">
+           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">APUSHify</div>
+           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 opacity-60">V.2.0</div>
+        </header>
+
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 15, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -15, scale: 0.98 }}
-            transition={{ 
-              type: 'spring', 
-              stiffness: 350, 
-              damping: 30,
-              mass: 1
-            }}
-            className="p-4 pt-8"
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.25, ease: "easeInOut" }}
+            className="p-6 pt-16 pb-32 min-h-screen"
           >
             {renderTab()}
           </motion.div>
@@ -117,7 +128,7 @@ export default function App() {
         
         <Navigation activeTab={activeTab} setActiveTab={setActiveTab} />
       </div>
-      <Toaster position="top-center" />
+      <Toaster position="top-center" richColors />
     </div>
   );
 }

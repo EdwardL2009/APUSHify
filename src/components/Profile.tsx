@@ -2,10 +2,11 @@ import { UserProfile } from '../types';
 import { auth } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card, CardContent } from '@/components/ui/card';
-import { LogOut, Settings, Award, Shield, Mail, Moon, Sun } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
-import { useState, useEffect } from 'react';
+import { Card } from '@/components/ui/card';
+import { LogOut, Settings, Award, Shield, Mail, Moon, Sun, ChevronRight, Share2, Star } from 'lucide-react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { cn } from '@/lib/utils';
 
 export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
@@ -18,113 +19,112 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
 
   const handleLogout = () => auth.signOut();
 
+  const settingsGroups = [
+    {
+      title: "Tactical settings",
+      items: [
+        { icon: darkMode ? Sun : Moon, label: "Theme Mode", sub: darkMode ? "Light" : "Dark", action: toggleTheme, color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/30" },
+        { icon: Settings, label: "Preferences", sub: "Quiz Difficulty", color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
+      ]
+    },
+    {
+      title: "Account & Security",
+      items: [
+        { icon: Mail, label: "Email Address", sub: userProfile?.email, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-950/30" },
+        { icon: Shield, label: "Privacy Policy", sub: "Data Permissions", color: "text-orange-500", bg: "bg-orange-50 dark:bg-orange-950/30" },
+      ]
+    }
+  ];
+
   return (
-    <div className="space-y-8">
-      <header className="text-center space-y-4">
-        <div className="relative inline-block">
-          <div className="absolute -inset-1 bg-gradient-to-r from-primary to-slate-900 rounded-full blur opacity-25"></div>
-          <Avatar className="w-24 h-24 border-4 border-white dark:border-zinc-800 shadow-xl relative">
+    <div className="space-y-10 animate-in fade-in duration-700">
+      <header className="flex flex-col items-center space-y-6 pt-4">
+        <div className="relative group">
+          <motion.div 
+            animate={{ rotate: 360 }}
+            transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
+            className="absolute -inset-4 bg-gradient-to-tr from-primary/40 via-transparent to-primary/40 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity"
+          />
+          <Avatar className="w-32 h-32 border-4 border-white dark:border-zinc-800 shadow-2xl relative z-10 transition-transform hover:scale-105 duration-500 outline outline-offset-4 outline-primary/10">
             <AvatarImage src={userProfile?.photoURL || ''} />
-            <AvatarFallback className="bg-slate-100 dark:bg-zinc-800 text-slate-400 text-2xl font-bold">
+            <AvatarFallback className="bg-slate-50 dark:bg-zinc-800 text-slate-300 text-3xl font-black italic">
               {userProfile?.name?.charAt(0) || 'U'}
             </AvatarFallback>
           </Avatar>
-          <div className="absolute bottom-0 right-0 p-1.5 bg-primary text-white rounded-full shadow-lg border-2 border-white dark:border-zinc-800">
-            <Award size={14} />
-          </div>
+          <motion.div 
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.3, type: "spring" }}
+            className="absolute -bottom-1 -right-1 p-2.5 bg-primary text-white rounded-2xl shadow-xl border-4 border-white dark:border-zinc-900 z-20"
+          >
+            <Star size={16} fill="currentColor" />
+          </motion.div>
         </div>
         
-        <div className="space-y-1">
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white uppercase italic tracking-tight">{userProfile?.name}</h2>
+        <div className="text-center space-y-1">
+          <h2 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">{userProfile?.name}</h2>
+          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] italic shadow-orange-500/10">Master Rank • Tier 1</p>
         </div>
       </header>
 
+      {/* Hero Stats */}
       <section className="grid grid-cols-2 gap-4">
-        <Card className="rounded-3xl border-none shadow-sm p-4 bg-primary/10 dark:bg-primary/5">
-          <div className="space-y-1">
-             <p className="text-[10px] font-black uppercase text-primary tracking-widest">Level</p>
-             <p className="text-xl font-black text-slate-800 dark:text-slate-200 italic">AP Expert</p>
-          </div>
+        <Card className="modern-card p-6 bg-primary/5 dark:bg-primary/10 border-none flex flex-col justify-between h-32 overflow-hidden relative">
+          <Award className="absolute -right-4 -top-4 w-20 h-20 text-primary/10 -rotate-12" />
+          <p className="text-[9px] font-black uppercase tracking-widest text-primary/60 relative z-10">Study Mastery</p>
+          <div className="text-2xl font-black text-slate-900 dark:text-white italic relative z-10">AP Scholar</div>
         </Card>
-        <Card className="rounded-3xl border-none shadow-sm p-4 bg-slate-900 dark:bg-zinc-800">
-          <div className="space-y-1">
-             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Streak</p>
-             <p className="text-xl font-black text-white italic">5 Days</p>
-          </div>
+        <Card className="modern-card p-6 bg-slate-900 dark:bg-zinc-800 border-none flex flex-col justify-between h-32 overflow-hidden relative">
+          <Share2 className="absolute -right-4 -top-4 w-20 h-20 text-white/5 -rotate-12" />
+          <p className="text-[9px] font-black uppercase tracking-widest text-white/40 relative z-10">Current Streak</p>
+          <div className="text-2xl font-black text-white italic relative z-10">42 Days</div>
         </Card>
       </section>
 
-      <div className="space-y-1 bg-white dark:bg-zinc-900 rounded-[2rem] border border-slate-100 dark:border-zinc-800 shadow-sm overflow-hidden">
-        <button 
-          onClick={toggleTheme}
-          className="w-full flex items-center justify-between p-5 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors group"
-        >
-          <div className="flex items-center space-x-4">
-            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 rounded-xl group-hover:bg-indigo-500 group-hover:text-white transition-colors">
-              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-bold text-slate-800 dark:text-white">Interface Theme</p>
-              <p className="text-xs text-slate-400 font-medium italic">Switch to {darkMode ? 'Light' : 'Dark'} mode</p>
-            </div>
-          </div>
-        </button>
-
-        <Separator className="mx-5 bg-slate-100 dark:bg-zinc-800" />
-
-        <button className="w-full flex items-center justify-between p-5 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors group">
-          <div className="flex items-center space-x-4">
-            <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 text-blue-500 rounded-xl group-hover:bg-blue-500 group-hover:text-white transition-colors">
-              <Mail size={18} />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-bold text-slate-800 dark:text-white">Email Address</p>
-              <p className="text-xs text-slate-400 font-medium italic leading-none mt-1">{userProfile?.email}</p>
-            </div>
-          </div>
-        </button>
-        
-        <Separator className="mx-5 bg-slate-100 dark:bg-zinc-800" />
-        
-        <button className="w-full flex items-center justify-between p-5 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors group">
-          <div className="flex items-center space-x-4">
-            <div className="p-2.5 bg-orange-50 dark:bg-orange-900/30 text-orange-500 rounded-xl group-hover:bg-orange-500 group-hover:text-white transition-colors">
-              <Shield size={18} />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-bold text-slate-800 dark:text-white">Privacy & Security</p>
-              <p className="text-xs text-slate-400 font-medium italic">Manage data permissions</p>
-            </div>
-          </div>
-        </button>
-
-        <Separator className="mx-5 bg-slate-100 dark:bg-zinc-800" />
-
-        <button className="w-full flex items-center justify-between p-5 hover:bg-slate-50 dark:hover:bg-zinc-800 transition-colors group">
-          <div className="flex items-center space-x-4">
-            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-500 rounded-xl group-hover:bg-emerald-500 group-hover:text-white transition-colors">
-              <Settings size={18} />
-            </div>
-            <div className="text-left">
-              <p className="text-sm font-bold text-slate-800 dark:text-white">Preferences</p>
-              <p className="text-xs text-slate-400 font-medium italic">Custom quiz settings</p>
-            </div>
-          </div>
-        </button>
+      {/* Settings Bento Grid */}
+      <div className="space-y-8">
+        {settingsGroups.map((group, idx) => (
+          <section key={idx} className="space-y-3">
+             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-2">{group.title}</h3>
+             <Card className="modern-card overflow-hidden bg-white dark:bg-card border-none">
+               {group.items.map((item, i) => (
+                 <button 
+                   key={i} 
+                   onClick={item.action}
+                   className={cn(
+                     "w-full flex items-center justify-between p-5 transition-all hover:bg-slate-50 dark:hover:bg-muted/50 group text-left",
+                     i !== group.items.length - 1 && "border-b border-border/50"
+                   )}
+                 >
+                   <div className="flex items-center gap-4">
+                      <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center transition-all group-hover:scale-110", item.bg, item.color)}>
+                        <item.icon size={22} strokeWidth={2.5} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-slate-900 dark:text-white italic tracking-tight">{item.label}</p>
+                        <p className="text-[10px] font-black text-muted-foreground uppercase opacity-60 leading-tight mt-0.5">{item.sub}</p>
+                      </div>
+                   </div>
+                   <ChevronRight size={18} className="text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                 </button>
+               ))}
+             </Card>
+          </section>
+        ))}
       </div>
 
       <Button 
         variant="ghost" 
         onClick={handleLogout}
-        className="w-full h-14 rounded-2xl text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-bold border border-red-100 dark:border-red-900/30 italic"
+        className="w-full h-16 rounded-[2rem] text-red-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 font-black uppercase italic tracking-widest border-2 border-red-100 dark:border-red-900/20 shadow-sm transition-all"
       >
-        <LogOut size={18} className="mr-2" />
-        Logout from APUSHify
+        <LogOut size={20} className="mr-3" />
+        Log out
       </Button>
 
-      <div className="text-center pt-4">
-        <p className="text-[10px] font-bold uppercase text-slate-300 dark:text-zinc-600 tracking-[0.2em]">Deployment V1.0.5 • Tactical Update</p>
-      </div>
+      <footer className="text-center pt-6 space-y-4">
+         <div className="text-[9px] font-black uppercase text-muted-foreground opacity-40 tracking-[0.5em] italic">V1.0.8 • Silicon Ridge Build</div>
+      </footer>
     </div>
   );
 }
