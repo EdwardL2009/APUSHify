@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Global Shared Notes Collection
+    match /notes/{noteId} {
+      function isValidNote(data) {
+        return (data.userId == request.auth.uid || isAdmin()) &&
+               data.title is string && data.title.size() <= 200 &&
+               data.content is string && data.content.size() <= 10000 &&
+               data.unit in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] &&
+               data.category in ['Domestic Policy', 'Foreign Policy', 'Acts', 'Supreme Court Cases', 'Other'];
+      }
+
+      function isAdmin() {
+        return request.auth.token.email == 'youjialiu2009@gmail.com';
+      }
+
+      allow list, get: if isSignedIn();
+      allow create, update, delete: if isAdmin() && isValidNote(incoming());
+    }
+
+    // Users Collection
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.uid == request.auth.uid &&
+               data.email is string && data.email.size() <= 256 &&
+               (data.name == null || (data.name is string && data.name.size() <= 128));
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stats']) || isAdmin());
+
+      // Flashcards Subcollection
+      match /flashcards/{cardId} {
+        function isValidFlashcard(data) {
+          return data.userId == request.auth.uid &&
+                 data.front is string && data.front.size() <= 1000 &&
+                 data.back is string && data.back.size() <= 2000;
+        }
+
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidFlashcard(incoming()) && isValidId(cardId);
+        allow update: if isOwner(userId) && isValidFlashcard(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['front', 'back', 'unit', 'category']);
+        allow delete: if isOwner(userId);
+      }
+
+      // Logs Subcollection
+      match /logs/{logId} {
+        function isValidLog(data) {
+          return data.userId == request.auth.uid &&
+                 data.isCorrect is bool;
+        }
+
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidLog(incoming()) && isValidId(logId);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

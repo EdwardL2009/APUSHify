@@ -1,0 +1,87 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and overall study progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "totalQuestions": { "type": "number" },
+            "correctQuestions": { "type": "number" },
+            "unitsProgress": { "type": "object", "description": "Keyed by Unit number (1-9)" },
+            "categoriesProgress": { "type": "object", "description": "Keyed by category (domestic, foreign, etc.)" }
+          }
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A study note uploaded or synthesized by AI.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "unit": { "type": "string", "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9"] },
+        "category": { "type": "string", "enum": ["Domestic Policy", "Foreign Policy", "Acts", "Supreme Court Cases", "Other"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "unit", "category"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "A study flashcard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "front": { "type": "string" },
+        "back": { "type": "string" },
+        "unit": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "front", "back", "unit", "category"]
+    },
+    "QuestionLog": {
+      "title": "Question Log",
+      "description": "Log of a single MCQ attempt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "isCorrect": { "type": "boolean" },
+        "unit": { "type": "string" },
+        "category": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "isCorrect", "unit", "category", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and global stats."
+    },
+    "/notes/{noteId}": {
+      "schema": "Note",
+      "description": "Shared community notes for all students."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": "Flashcard",
+      "description": "User's flashcards."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": "QuestionLog",
+      "description": "History of questions answered."
+    }
+  }
+}

@@ -1,0 +1,106 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+
+@theme {
+    --font-heading: "Inter", sans-serif;
+    --font-sans: "Inter", sans-serif;
+    
+    /* Ridgewood Maroon Palette */
+    --color-primary: #721c24; /* Maroon */
+    --color-primary-foreground: #ffffff;
+    --color-background: #f8fafc;
+    --color-foreground: #1a1a1a;
+    
+    --color-card: #ffffff;
+    --color-card-foreground: #1c1c1c;
+    
+    --color-popover: #ffffff;
+    --color-popover-foreground: #1c1c1c;
+    
+    --color-secondary: #f4f4f5;
+    --color-secondary-foreground: #721c24;
+    
+    --color-muted: #f4f4f5;
+    --color-muted-foreground: #71717a;
+    
+    --color-accent: #fef2f2;
+    --color-accent-foreground: #721c24;
+    
+    --color-destructive: #ef4444;
+    --color-destructive-foreground: #fafafa;
+    
+    --color-border: #e2e8f0;
+    --color-input: #e2e8f0;
+    --color-ring: #721c24;
+
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+}
+
+.dark {
+    --color-background: #09090b;
+    --color-foreground: #fafafa;
+    
+    --color-card: #18181b;
+    --color-card-foreground: #fafafa;
+    
+    --color-popover: #18181b;
+    --color-popover-foreground: #fafafa;
+    
+    --color-primary: #9b1c2e; /* Brighter maroon for dark mode */
+    --color-primary-foreground: #ffffff;
+    
+    --color-secondary: #27272a;
+    --color-secondary-foreground: #fafafa;
+    
+    --color-muted: #27272a;
+    --color-muted-foreground: #a1a1aa;
+    
+    --color-accent: #3f3f46;
+    --color-accent-foreground: #fafafa;
+    
+    --color-destructive: #7f1d1d;
+    --color-destructive-foreground: #fafafa;
+    
+    --color-border: #27272a;
+    --color-input: #27272a;
+    --color-ring: #9b1c2e;
+}
+
+:root {
+    --radius: 1rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading tracking-tight;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-200 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-300;
+}
