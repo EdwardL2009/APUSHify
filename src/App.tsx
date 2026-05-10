@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { getRedirectResult } from 'firebase/auth';
 import { UserProfile } from './types';
 import Login from './components/Auth';
 import Navigation from './components/Navigation';
@@ -11,6 +12,7 @@ import MCQ from './components/MCQ';
 import Progress from './components/Progress';
 import Profile from './components/Profile';
 import { Toaster } from './components/ui/sonner';
+import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Brain, ArrowRight } from 'lucide-react';
 import { Button } from './components/ui/button';
@@ -35,6 +37,23 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [isDark]);
+
+  useEffect(() => {
+    // Check for redirect result on mount
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          console.log("Redirect success:", result.user.email);
+          toast.success("Login Successful!", { description: `Welcome back, ${result.user.displayName}` });
+        }
+      })
+      .catch((error) => {
+        console.error("Auth redirect error:", error);
+        if (error.code !== 'auth/no-auth-event') {
+          toast.error("Authentication failed during redirect.");
+        }
+      });
+  }, []);
 
   useEffect(() => {
     if (user) {

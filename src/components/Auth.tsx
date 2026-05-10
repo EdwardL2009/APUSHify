@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
-import { signInWithGoogle, auth } from '../lib/firebase';
-import { getRedirectResult } from 'firebase/auth';
+import { signInWithGoogle } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ArrowRight, BookOpen } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -8,29 +6,6 @@ import { toast } from 'sonner';
 import Logo from './Logo';
 
 export default function Auth() {
-  useEffect(() => {
-    // Handle redirect results (crucial for mobile/Capacitor)
-    getRedirectResult(auth)
-      .then((result) => {
-        if (result) {
-          console.log('Redirect result found:', result.user.email);
-          toast.success(`Welcome back, ${result.user.displayName || 'Historian'}!`);
-        }
-      })
-      .catch((error) => {
-        console.error('Redirect Error:', error);
-        if (error.code === 'auth/invalid-action-code' || error.code === 'auth/invalid-credential') {
-          toast.error("Login session expired or invalid. Please try again.");
-        } else if (error.code === 'auth/operation-not-allowed') {
-          toast.error("Google login is not enabled in Firebase Console.");
-        } else if (error.code === 'auth/auth-domain-config-required') {
-          toast.error("Configuration error. Check your Firebase Auth Domain settings.");
-        } else if (error.code !== 'auth/no-auth-event') {
-          toast.error(`Authentication failed: ${error.message}`);
-        }
-      });
-  }, []);
-
   const handleLogin = async () => {
     try {
       await signInWithGoogle();
