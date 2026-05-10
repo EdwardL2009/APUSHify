@@ -10,6 +10,7 @@ import {
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import { Capacitor } from '@capacitor/core';
+import { toast } from 'sonner';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export { firebaseConfig };
@@ -18,6 +19,9 @@ const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+googleProvider.addScope('profile');
+googleProvider.addScope('email');
 
 // Detect if running in Capacitor/Native environment
 const isNative = () => {
@@ -58,15 +62,18 @@ export const signInWithGoogle = async () => {
         console.log('Attempting signInWithPopup');
         return await signInWithPopup(auth, googleProvider);
       } catch (webError: any) {
+        console.warn('signInWithPopup failed:', webError);
         // Fallback to redirect if popup is blocked or fails
         if (
           webError.code === 'auth/popup-blocked' || 
           webError.code === 'auth/popup-closed-by-user' ||
-          webError.code === 'auth/cancelled-closure-interaction'
+          webError.code === 'auth/cancelled-closure-interaction' ||
+          webError.code === 'auth/network-request-failed'
         ) {
-          console.log('Popup blocked/closed, falling back to signInWithRedirect');
+          console.log('Popup failed (blocked/closed/network), falling back to signInWithRedirect');
+          toast.info("Opening secure sign-in page...");
           await signInWithRedirect(auth, googleProvider);
-          return null; // Will be handled by getRedirectResult on reload
+          return null;
         }
         throw webError;
       }
