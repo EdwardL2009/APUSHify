@@ -27,16 +27,15 @@ const isNative = () => {
 
 // Initialize GoogleAuth for Capacitor if native
 if (isNative()) {
-  console.log('Detected native environment, checking for GoogleAuth initialization');
+  console.log('Detected native environment, initializing GoogleAuth');
   try {
     GoogleAuth.initialize({
-      // For native, it usually picks up from capacitor.config.ts, 
-      // but explicitly passing the serverClientId here as clientId 
-      // helps Firebase verify the ID token.
       clientId: '887108495033-mh4sbmeah6h1bgvmsqetvafdduvp60o3.apps.googleusercontent.com',
+      androidClientId: '887108495033-o71umvj4iadi80emitr8vn3jms0alv8c.apps.googleusercontent.com',
+      iosClientId: '887108495033-n1a6mcbd3ivorc97nubtg88a5r3ih1sp.apps.googleusercontent.com',
       scopes: ['profile', 'email'],
       grantOfflineAccess: true,
-    });
+    } as any);
   } catch (e) {
     console.warn('GoogleAuth.initialize warning:', e);
   }
@@ -45,46 +44,48 @@ if (isNative()) {
 export const signInWithGoogle = async () => {
   try {
     if (isNative()) {
-      console.log('Native environment detected, using @codetrix-studio/capacitor-google-auth');
+      console.log('Native environment detected, using capacitor-google-auth');
       const gUser = await GoogleAuth.signIn();
-      console.log('Google Auth Native Sign-in successful:', gUser.email);
       
       if (!gUser.authentication.idToken) {
-        console.error('CRITICAL: No ID Token received from Google Auth Native SDK');
-        throw new Error('Google Sign-in succeeded but no ID Token was provided. This usually happens when the Web Client ID is incorrect or not linked to this app in Firebase.');
+        throw new Error('Sign-in succeeded but no ID Token was received. Check Web Client ID configuration.');
       }
 
-      console.log('Creating Firebase credential from ID Token:', gUser.authentication.idToken.substring(0, 10) + '...');
       const credential = GoogleAuthProvider.credential(gUser.authentication.idToken);
-      
-      console.log('Signing in with Firebase credential...');
-      const result = await signInWithCredential(auth, credential);
-      console.log('Firebase Native Sign-in successful:', result.user.email);
-      return result;
+      return await signInWithCredential(auth, credential);
     } else {
-      console.log('Standard web environment detected, attempting signInWithPopup');
-      const result = await signInWithPopup(auth, googleProvider);
-      console.log('Web Sign-in successful:', result.user.email);
-      return result;
+      try {
+        console.log('Attempting signInWithPopup');
+        return await signInWithPopup(auth, googleProvider);
+      } catch (webError: any) {
+        // Fallback to redirect if popup is blocked or fails
+        if (
+          webError.code === 'auth/popup-blocked' || 
+          webError.code === 'auth/popup-closed-by-user' ||
+          webError.code === 'auth/cancelled-closure-interaction'
+        ) {
+          console.log('Popup blocked/closed, falling back to signInWithRedirect');
+          await signInWithRedirect(auth, googleProvider);
+          return null; // Will be handled by getRedirectResult on reload
+        }
+        throw webError;
+      }
     }
   } catch (error: any) {
-    console.error('Login Error details:', error);
-    // Log the full error object if possible
-    try {
-      console.log('Error stringified:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
-    } catch (e) {}
+    console.error('Google Sign-In Error:', error);
     
-    // Fallback logic for web environments
-    if (!isNative()) {
-      if (error.code === 'auth/popup-blocked' || error.code === 'auth/popup-closed-by-user') {
-        console.log('Popup blocked or closed, falling back to redirect');
-        await signInWithRedirect(auth, googleProvider);
-      } else {
-        throw error;
-      }
-    } else {
-      throw error;
+    // User-friendly error messaging
+    let message = 'An unexpected error occurred during sign-in.';
+    
+    if (error.code === 'auth/unauthorized-domain') {
+      message = 'This domain is not authorized for Google Sign-In. Please add it to your Firebase Console settings.';
+    } else if (error.code === 'auth/network-request-failed') {
+      message = 'Network error. Please check your internet connection.';
+    } else if (error.message) {
+      message = error.message;
     }
+
+    throw new Error(message);
   }
 };
 
