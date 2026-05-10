@@ -40,9 +40,6 @@ export default function Auth() {
           <Logo size="xl" />
           <div className="text-center space-y-2">
             <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">Ready to Review?</h2>
-            <p className="text-sm font-bold text-muted-foreground italic px-8 opacity-60 leading-relaxed">
-              "Mastering history should be efficient and engaging."
-            </p>
           </div>
         </div>
 
@@ -59,7 +56,7 @@ export default function Auth() {
                   <Sparkles size={20} />
                 </div>
                 <div className="text-[10px] font-black uppercase tracking-widest text-primary leading-tight">
-                  Join 10,000+ Students<br/><span className="opacity-50">Crushing their AP exams!</span>
+                  An AI powered study tool<br/><span className="opacity-50">to help Ridgewood kids</span>
                 </div>
               </div>
 
@@ -67,7 +64,7 @@ export default function Auth() {
                 className="w-full h-16 text-xs font-black uppercase tracking-widest rounded-2xl bg-primary text-white hover:bg-primary-soft transition-all flex items-center justify-center gap-3 shadow-[0_6px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none"
                 onClick={handleLogin}
               >
-                 Start My Learning Journey <ArrowRight size={18} />
+                 Pass Kirtane's Class {"->"}
               </Button>
             </div>
           </CardWrapper>

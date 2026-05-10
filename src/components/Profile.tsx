@@ -39,12 +39,12 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
   };
 
   const handleSchoolChange = async () => {
-    const newSchool = prompt("Enter your school name:", userProfile?.school || "");
+    const newSchool = prompt("Please confirm your current school:", userProfile?.school || "");
     if (newSchool !== null && newSchool.trim() !== "" && userProfile) {
       try {
         const userRef = doc(db, 'users', userProfile.uid);
         await updateDoc(userRef, { school: newSchool.trim() });
-        toast.success("School updated!");
+        toast.success("School updated successfully!");
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `users/${userProfile.uid}`);
       }
@@ -227,13 +227,13 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
           className="w-full h-20 rounded-[2rem] text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 font-black uppercase tracking-[0.2em] border-2 border-rose-100 dark:border-rose-900/40 shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95"
         >
           <LogOut size={24} />
-          End Session
+          Log Out
         </Button>
       </div>
 
       <footer className="text-center pt-8 space-y-6 pb-20 relative z-10">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.2</p>
+          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.3</p>
       </footer>
     </div>
   );
