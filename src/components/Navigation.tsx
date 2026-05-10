@@ -10,7 +10,7 @@ interface NavigationProps {
 export default function Navigation({ activeTab, setActiveTab }: NavigationProps) {
   const tabs = [
     { id: 'mcq', icon: ClipboardCheck, label: 'Practice' },
-    { id: 'flashcards', icon: Sparkles, label: 'Flashcards' },
+    { id: 'flashcards', icon: Sparkles, label: 'Cards' },
     { id: 'home', icon: Home, label: 'Home' },
     { id: 'progress', icon: LineChart, label: 'Growth' },
     { id: 'profile', icon: UserCircle, label: 'Me' },
@@ -35,7 +35,7 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               {isActive && (
                 <motion.div 
                   layoutId="nav-pill"
-                  className="absolute inset-x-[-16px] inset-y-[-4px] bg-primary/10 rounded-2xl"
+                  className="absolute inset-x-[-8px] inset-y-[-4px] bg-primary/10 rounded-2xl"
                   transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                 />
               )}

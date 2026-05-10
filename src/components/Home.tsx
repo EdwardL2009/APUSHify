@@ -6,7 +6,7 @@ import { persistence } from '../lib/persistence';
 import { motion, AnimatePresence } from 'motion/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, ChevronRight, Target, ArrowRight, Sparkles, BookOpen, Rocket } from 'lucide-react';
+import { FileText, ChevronRight, Target, ArrowRight, Sparkles, BookOpen, Rocket, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { cn } from '../lib/utils';
@@ -73,7 +73,7 @@ export default function Home({
         <motion.div 
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-1"
+          className="space-y-4"
         >
           <div className="flex items-center gap-2">
             <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -182,11 +182,11 @@ export default function Home({
           className="relative group rounded-[2.5rem] p-10 text-center border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-card transition-all hover:border-primary/20 flex flex-col items-center justify-center h-56 shadow-xl"
         >
           <div className="w-20 h-20 rounded-3xl bg-rose-500/10 flex items-center justify-center text-rose-500 mb-6 transition-transform group-hover:scale-110 shadow-inner">
-             <Target size={36} />
+             <ClipboardCheck size={36} />
           </div>
           <div className="space-y-2">
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Drills</h3>
-            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">The Forge: Speed Run ⚡</p>
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Practice</h3>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Test Yourself</p>
           </div>
         </motion.button>
 
@@ -201,7 +201,7 @@ export default function Home({
           </div>
           <div className="space-y-2">
             <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Cards</h3>
-            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Core Concepts</p>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Review Concepts</p>
           </div>
         </motion.button>
       </section>

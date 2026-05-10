@@ -235,7 +235,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
 
       <footer className="text-center pt-8 space-y-6 pb-20 relative z-10">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.4</p>
+          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.5</p>
       </footer>
 
       <AnimatePresence>
