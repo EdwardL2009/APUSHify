@@ -59,7 +59,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
     <div className="space-y-12 py-8 animate-in fade-in duration-1000 px-2">
       <header className="space-y-2 px-2">
         <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">My Growth</h1>
-        <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Tracking your incredible journey!</p>
+        <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Analyzing your academic progress</p>
       </header>
 
       {/* Global Data Cards */}
@@ -74,7 +74,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           </div>
           <div className="relative z-10 space-y-1">
             <div className="text-5xl font-black italic tracking-tighter text-white leading-none">{stats?.totalQuestions || 0}</div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-white/60">Questions Crushed</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-white/60">Questions Completed</div>
           </div>
           <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:scale-110 group-hover:rotate-12 transition-transform">
              <Rocket size={100} />
@@ -114,11 +114,11 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           <div className="w-12 h-12 rounded-2xl bg-gold text-white flex items-center justify-center shadow-lg shadow-gold/20">
             <Award size={24} />
           </div>
-          <h3 className="text-xs font-black uppercase tracking-widest text-gold-foreground bg-gold px-4 py-1.5 rounded-full">Golden Study Tip</h3>
+          <h3 className="text-xs font-black uppercase tracking-widest text-gold-foreground bg-gold px-4 py-1.5 rounded-full">Strategic Insight</h3>
         </div>
         <p className="text-lg text-slate-700 dark:text-slate-200 leading-relaxed font-bold italic relative z-10">
-          "Doing great! To level up faster, try focusing on <span className="text-primary underline decoration-primary/30 decoration-4 underline-offset-8">{recommendations.weakestCategory?.name || 'various categories'}</span>. 
-          Refreshing your knowledge on <span className="text-primary">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you get those big streaks!"
+          "Doing great! To improve more efficiently, try focusing on <span className="text-primary underline decoration-primary/30 decoration-4 underline-offset-8">{recommendations.weakestCategory?.name || 'various categories'}</span>. 
+          Refreshing your knowledge on <span className="text-primary">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you maintain your daily momentum!"
         </p>
       </motion.div>
 
@@ -216,7 +216,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       <footer className="py-16 text-center space-y-6 border-t-2 border-slate-100 dark:border-zinc-800">
          <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20" />
          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed max-w-[280px] mx-auto italic opacity-40">
-           APUSHify Fun-ytics • Making learning a game every single day!
+           APUSHify Analytics • Mastering history, one day at a time.
          </p>
       </footer>
     </div>

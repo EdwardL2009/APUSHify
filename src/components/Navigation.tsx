@@ -9,8 +9,8 @@ interface NavigationProps {
 
 export default function Navigation({ activeTab, setActiveTab }: NavigationProps) {
   const tabs = [
-    { id: 'mcq', icon: ClipboardCheck, label: 'Quest' },
-    { id: 'flashcards', icon: Sparkles, label: 'Cards' },
+    { id: 'mcq', icon: ClipboardCheck, label: 'Practice' },
+    { id: 'flashcards', icon: Sparkles, label: 'Flashcards' },
     { id: 'home', icon: Home, label: 'Home' },
     { id: 'progress', icon: LineChart, label: 'Growth' },
     { id: 'profile', icon: UserCircle, label: 'Me' },

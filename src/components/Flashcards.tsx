@@ -49,7 +49,7 @@ export default function Flashcards() {
           createdAt: serverTimestamp()
         });
       }
-      toast.success(`Generated ${newCards.length} magic study cards!`);
+      toast.success(`Generated ${newCards.length} practice cards.`);
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, 'flashcards');
       toast.error("Oops! Something went wrong while making cards.");
@@ -92,8 +92,8 @@ export default function Flashcards() {
           </motion.div>
         </motion.div>
         <div className="text-center space-y-4">
-           <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Making Magic...</h3>
-           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-primary/5 px-4 py-1.5 rounded-full">Architecting your fun study quest!</p>
+           <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Analyzing...</h3>
+           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-primary/5 px-4 py-1.5 rounded-full">Synthesizing key historical concepts...</p>
         </div>
       </div>
     );
@@ -113,7 +113,7 @@ export default function Flashcards() {
               <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
                 <Target size={24} />
               </div>
-              <h4 className="text-sm font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">Pick Your Adventure</h4>
+              <h4 className="text-sm font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">Select a Period</h4>
             </div>
             
             <div className="space-y-6">
@@ -126,7 +126,7 @@ export default function Flashcards() {
                     : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-primary/20 active:scale-95"
                 )}
               >
-                Comprehensive Quest
+                Comprehensive Review
               </button>
               <div className="grid grid-cols-4 gap-4">
                 {APUSH_UNITS.slice(0, 8).map(unit => (
@@ -170,7 +170,7 @@ export default function Flashcards() {
       <header className="flex items-center justify-between border-b-2 border-slate-100 dark:border-zinc-800 pb-8 px-2">
         <div className="space-y-1">
           <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none italic">{currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {cards.length}</h2>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Study Quest Active</p>
+          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Review Session Active</p>
         </div>
         <button 
            onClick={generateCards}
@@ -205,7 +205,7 @@ export default function Flashcards() {
               </h3>
               <div className="flex items-center text-primary text-[10px] font-black uppercase tracking-widest bg-primary/5 px-6 py-3 rounded-full absolute bottom-12 group-hover:scale-110 transition-transform shadow-inner">
                 <RotateCw size={14} className="mr-3 animate-spin-slow" />
-                Flip for Magic
+                Flip for Answer
               </div>
             </div>
           </Card>

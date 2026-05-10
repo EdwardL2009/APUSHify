@@ -149,7 +149,7 @@ export default function App() {
                   }
                 }}
              >
-                Enter the Arena <ArrowRight size={18} />
+                Start My Journey <ArrowRight size={18} />
              </Button>
           </div>
         </motion.div>
@@ -183,7 +183,7 @@ export default function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -10 }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
-            className="p-6 pt-16 pb-32 min-h-screen"
+            className="h-screen overflow-y-auto p-6 pt-16 pb-36"
           >
             {renderTab()}
           </motion.div>

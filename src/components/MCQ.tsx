@@ -98,8 +98,8 @@ export default function MCQ() {
     } else {
       const finalScore = Math.round((score / questions.length) * 100);
       setQuestions([]);
-      toast.success("Quest Concluded!", {
-        description: `You finished with ${finalScore}% accuracy. Great work!`,
+      toast.success("Review Complete!", {
+        description: `You finished with ${finalScore}% accuracy. Excellent progress.`,
       });
     }
   };
@@ -142,8 +142,8 @@ export default function MCQ() {
           </motion.div>
         </motion.div>
         <div className="text-center space-y-4">
-          <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Setting up Quest...</h3>
-          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-emerald-50!0 border-2 border-emerald-500/10 px-4 py-1.5 rounded-full">Compiling your historical challenges!</p>
+          <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Setting up Review...</h3>
+          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-emerald-50!0 border-2 border-emerald-500/10 px-4 py-1.5 rounded-full">Analyzing historical concepts...</p>
         </div>
       </div>
     );
@@ -153,8 +153,8 @@ export default function MCQ() {
     return (
       <div className="space-y-12 py-8 animate-in fade-in slide-in-from-bottom-2 duration-700 px-2">
         <header className="space-y-2 px-2">
-          <h2 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">Quick Quests</h2>
-          <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Put your brain to the test!</p>
+          <h2 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">Practice Drills</h2>
+          <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Evaluate your understanding</p>
         </header>
 
         <Card className="rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 p-12 bg-white dark:bg-card space-y-12 relative overflow-hidden shadow-2xl">
@@ -200,9 +200,9 @@ export default function MCQ() {
           <div className="relative z-10 pt-8 border-t-2 border-slate-50 dark:border-zinc-800">
             <Button 
               onClick={generateQuiz} 
-              className="w-full h-20 rounded-[2rem] text-lg font-black uppercase tracking-widest bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-4 shadow-[0_8px_0_#059669] active:translate-y-1 active:shadow-none"
+              className="w-full h-20 rounded-[2rem] text-base font-black uppercase tracking-[0.1em] bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-4 shadow-[0_8px_0_#059669] active:translate-y-1 active:shadow-none"
             >
-              Begin Study Quest <ChevronRight size={24} />
+              Start Unit Review <ChevronRight size={24} />
             </Button>
           </div>
           
@@ -222,7 +222,7 @@ export default function MCQ() {
       <header className="flex items-end justify-between px-2">
         <div className="space-y-1">
           <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none italic">Question {currentIndex + 1}</h2>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Study Quest Progress</p>
+          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
         </div>
         <div className="text-right pb-1">
            <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
@@ -314,7 +314,7 @@ export default function MCQ() {
                     <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
                       <FileText size={24} />
                     </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-primary/60">Friendly Explanation</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-primary/60">Historical Explanation</span>
                   </div>
                   
                   <p className="text-lg text-slate-700 dark:text-slate-300 leading-relaxed font-bold italic mb-10 relative z-10">
@@ -350,7 +350,7 @@ export default function MCQ() {
                            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center p-1.5 shadow-lg">
                               <Logo size="sm" showText={false} theme="dark" />
                            </div>
-                           <span className="text-[11px] font-black text-primary uppercase tracking-widest">Professor APUSHify says...</span>
+                           <span className="text-[11px] font-black text-primary uppercase tracking-widest">Assistant Assessment...</span>
                         </div>
                         <p className="text-base text-slate-800 dark:text-slate-200 leading-relaxed font-black italic">{detailedExplanation}</p>
                       </motion.div>
@@ -362,7 +362,7 @@ export default function MCQ() {
                   onClick={nextQuestion} 
                   className="w-full h-20 rounded-[2rem] text-lg font-black uppercase tracking-widest bg-emerald-500 text-white hover:bg-emerald-600 shadow-[0_8px_0_#059669] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-4"
                 >
-                  {currentIndex === questions.length - 1 ? "Quest Finished!" : "Next Question!"}
+                  {currentIndex === questions.length - 1 ? "End Session" : "Next Question"}
                   <ChevronRight size={24} />
                 </Button>
               </motion.div>

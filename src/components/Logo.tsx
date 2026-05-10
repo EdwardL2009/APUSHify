@@ -43,7 +43,7 @@ export default function Logo({ className, size = 'md', showText = true, theme = 
             "uppercase tracking-widest font-bold text-muted-foreground mt-1 leading-none",
             currentSize.subtext
           )}>
-            Learning is Fun
+            History Mastered
           </p>
         </div>
       )}

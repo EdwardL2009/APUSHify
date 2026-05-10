@@ -76,7 +76,7 @@ export default function Home({
             </motion.span>
           </div>
           <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest bg-yellow-400/10 px-3 py-1 rounded-full w-fit">
-            Ready for a quick study quest?
+            Ready for a quick review?
           </p>
         </motion.div>
         <Logo size="sm" showText={false} className="hover:rotate-12 transition-transform" />
@@ -100,7 +100,7 @@ export default function Home({
                   <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                     <Target size={16} strokeWidth={3} />
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-primary leading-none">Your Next Quest</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-primary leading-none">Your Next Review</span>
                 </div>
                 <h3 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter">Period {lastUnitData.id}</h3>
               </div>
@@ -109,7 +109,7 @@ export default function Home({
                 size="lg"
                 className="bg-primary text-white hover:bg-primary/90 font-black uppercase tracking-widest px-10 h-16 rounded-2xl shadow-[0_6px_0_rgba(114,28,36,0.2)] active:translate-y-1 active:shadow-none transition-all"
               >
-                Jump In & Learn <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform" size={18} />
+                Review Unit <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform" size={18} />
               </Button>
             </div>
             
@@ -152,10 +152,10 @@ export default function Home({
              <BookOpen size={200} />
           </div>
           <div className="relative z-10 space-y-6">
-            <h3 className="text-4xl font-black uppercase tracking-tighter leading-none italic">Let's Explore!</h3>
-            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">Start your first learning drill today</p>
+            <h3 className="text-4xl font-black uppercase tracking-tighter leading-none italic">Let's Dive In!</h3>
+            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">Start your first review session today</p>
             <Button size="lg" className="bg-white text-primary hover:bg-slate-100 uppercase tracking-widest font-black py-8 px-12 rounded-3xl shadow-2xl">
-              Launch Drill
+              Start Session
             </Button>
           </div>
         </motion.div>
@@ -189,7 +189,7 @@ export default function Home({
           </div>
           <div className="space-y-2">
             <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Cards</h3>
-            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Pro Concepts</p>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Core Concepts</p>
           </div>
         </motion.button>
       </section>

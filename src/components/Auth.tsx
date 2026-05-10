@@ -28,9 +28,9 @@ export default function Auth() {
             <Logo size="xl" />
           </motion.div>
           <div className="text-center space-y-2">
-            <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">Ready for a Quest?</h2>
+            <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">Ready to Review?</h2>
             <p className="text-sm font-bold text-muted-foreground italic px-8 opacity-60 leading-relaxed">
-              "Mastering history has never been this much fun!"
+              "Mastering history should be efficient and engaging."
             </p>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, Graduat
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import Logo from './Logo';
 
 export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
@@ -22,23 +23,38 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
     const isDark = document.documentElement.classList.toggle('dark');
     setDarkMode(isDark);
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
+    toast.success(isDark ? "Dark Theme Activated" : "Light Theme Activated", {
+      description: "Atmosphere adjusted for historian comfort."
+    });
   };
 
-  const handleLogout = () => auth.signOut();
+  const handleLogout = () => {
+    toast.promise(auth.signOut(), {
+      loading: 'Ending session...',
+      success: 'See you next time!',
+      error: 'Logout failed'
+    });
+  };
+
+  const showActionNotImplemented = (label: string) => {
+    toast.info(`${label} is coming soon!`, {
+      description: "We're currently refining this feature for the best experience."
+    });
+  };
 
   const settingsGroups = [
     {
       title: "App Settings",
       items: [
-        { icon: darkMode ? Sun : Moon, label: "Magic Theme", sub: darkMode ? "Sunlight Mode" : "Darkness Mode", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
-        { icon: Settings, label: "My Preferences", sub: "Make it just right", color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
+        { icon: darkMode ? Sun : Moon, label: "Appearance", sub: darkMode ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
+        { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
       ]
     },
     {
       title: "My Account",
       items: [
-        { icon: Mail, label: "My Email", sub: userProfile?.email, color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
-        { icon: Shield, label: "Safe & Sound", sub: "Privacy & Rules", color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
+        { icon: Mail, label: "My Email", sub: userProfile?.email, action: () => showActionNotImplemented("Email Settings"), color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
+        { icon: Shield, label: "Privacy", sub: "Privacy & Rules", action: () => showActionNotImplemented("Privacy Controls"), color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
       ]
     }
   ];
@@ -82,7 +98,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
                     <Flame size={24} className={cn(streak > 0 && "animate-pulse")} />
                   </div>
                   <div>
-                    <p className="text-[11px] font-black uppercase text-muted-foreground tracking-widest leading-none">Holy Streak</p>
+                    <p className="text-[11px] font-black uppercase text-muted-foreground tracking-widest leading-none">Study Streak</p>
                     <p className="text-3xl font-black text-slate-900 dark:text-white mt-1 italic">{streak} Days</p>
                   </div>
                </div>
@@ -102,7 +118,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
                     </motion.div>
                   </div>
                   <p className="text-[9px] font-bold text-center text-muted-foreground mt-1 uppercase tracking-widest">
-                    {streakPerLevel - (streak % streakPerLevel)} days until size increase!
+                    {streakPerLevel - (streak % streakPerLevel)} days until Level Up!
                   </p>
                </div>
             </div>
