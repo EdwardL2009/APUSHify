@@ -1,7 +1,16 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { 
+  getAuth, 
+  GoogleAuthProvider, 
+  signInWithPopup, 
+  signInWithRedirect, 
+  getRedirectResult, 
+  signInWithCredential 
+} from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+
 export { firebaseConfig };
 
 const app = initializeApp(firebaseConfig);
@@ -12,29 +21,35 @@ export const googleProvider = new GoogleAuthProvider();
 // Detect if running in Capacitor/Native environment
 const isNative = () => {
   if (typeof window === 'undefined') return false;
-  
-  const isCapacitor = !!(window as any).Capacitor;
-  const isCordova = !!(window as any).cordova;
-  const isMobileUserAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-  const isLocalProtocol = ['file:', 'capacitor:', 'ionic:'].includes(window.location.protocol);
-  
-  return isCapacitor || isCordova || (isMobileUserAgent && isLocalProtocol);
+  return !!(window as any).Capacitor;
 };
+
+// Initialize GoogleAuth for Capacitor if native
+if (isNative()) {
+  GoogleAuth.initialize();
+}
 
 export const signInWithGoogle = async () => {
   try {
     if (isNative()) {
-      console.log('Native environment detected (Capacitor/Cordova). Using signInWithRedirect to avoid popup bridge issues.');
-      await signInWithRedirect(auth, googleProvider);
+      console.log('Native environment detected, using @codetrix-studio/capacitor-google-auth');
+      const user = await GoogleAuth.signIn();
+      const credential = GoogleAuthProvider.credential(user.authentication.idToken);
+      return await signInWithCredential(auth, credential);
     } else {
-      console.log('Standard web environment detected. Attempting signInWithPopup.');
-      await signInWithPopup(auth, googleProvider);
+      console.log('Standard web environment detected, attempting signInWithPopup');
+      return await signInWithPopup(auth, googleProvider);
     }
   } catch (error: any) {
     console.error('Login Error:', error);
-    if (error.code === 'auth/popup-blocked' || error.code === 'auth/popup-closed-by-user') {
-      console.log('Popup blocked or closed, falling back to redirect');
-      await signInWithRedirect(auth, googleProvider);
+    // Fallback logic for web environments
+    if (!isNative()) {
+      if (error.code === 'auth/popup-blocked' || error.code === 'auth/popup-closed-by-user') {
+        console.log('Popup blocked or closed, falling back to redirect');
+        await signInWithRedirect(auth, googleProvider);
+      } else {
+        throw error;
+      }
     } else {
       throw error;
     }
