@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -8,7 +8,37 @@ export const auth = getAuth(app);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
+// Detect if running in Capacitor/Native environment
+const isNative = () => {
+  if (typeof window === 'undefined') return false;
+  
+  const isCapacitor = !!(window as any).Capacitor;
+  const isCordova = !!(window as any).cordova;
+  const isMobileUserAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  const isLocalProtocol = ['file:', 'capacitor:', 'ionic:'].includes(window.location.protocol);
+  
+  return isCapacitor || isCordova || (isMobileUserAgent && isLocalProtocol);
+};
+
+export const signInWithGoogle = async () => {
+  try {
+    if (isNative()) {
+      console.log('Native environment detected, using redirect flow');
+      await signInWithRedirect(auth, googleProvider);
+    } else {
+      console.log('Web environment detected, attempting popup flow');
+      await signInWithPopup(auth, googleProvider);
+    }
+  } catch (error: any) {
+    console.error('Login Error:', error);
+    if (error.code === 'auth/popup-blocked' || error.code === 'auth/popup-closed-by-user') {
+      console.log('Popup blocked or closed, falling back to redirect');
+      await signInWithRedirect(auth, googleProvider);
+    } else {
+      throw error;
+    }
+  }
+};
 
 export enum OperationType {
   CREATE = 'create',

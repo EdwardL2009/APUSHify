@@ -1,10 +1,46 @@
-import { signInWithGoogle } from '../lib/firebase';
+import { useEffect } from 'react';
+import { signInWithGoogle, auth } from '../lib/firebase';
+import { getRedirectResult } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Sparkles, ArrowRight, BookOpen } from 'lucide-react';
 import { motion } from 'motion/react';
+import { toast } from 'sonner';
 import Logo from './Logo';
 
 export default function Auth() {
+  useEffect(() => {
+    // Handle redirect results (crucial for mobile/Capacitor)
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          console.log('Redirect result found:', result.user.email);
+          toast.success(`Welcome back, ${result.user.displayName || 'Historian'}!`);
+        }
+      })
+      .catch((error) => {
+        console.error('Redirect Error:', error);
+        if (error.code === 'auth/invalid-action-code' || error.code === 'auth/invalid-credential') {
+          toast.error("Login session expired or invalid. Please try again.");
+        } else if (error.code === 'auth/operation-not-allowed') {
+          toast.error("Google login is not enabled in Firebase Console.");
+        } else if (error.code === 'auth/auth-domain-config-required') {
+          toast.error("Configuration error. Check your Firebase Auth Domain settings.");
+        } else if (error.code !== 'auth/no-auth-event') {
+          toast.error(`Authentication failed: ${error.message}`);
+        }
+      });
+  }, []);
+
+  const handleLogin = async () => {
+    try {
+      await signInWithGoogle();
+    } catch (error: any) {
+      if (error.code !== 'auth/popup-closed-by-user') {
+        toast.error("Login failed. Please try again.");
+      }
+    }
+  };
+
   return (
     <div className="relative min-h-screen flex flex-col items-center justify-center p-8 bg-off-white dark:bg-zinc-950 overflow-hidden">
       {/* Playful Accents */}
@@ -54,7 +90,7 @@ export default function Auth() {
 
               <Button 
                 className="w-full h-16 text-xs font-black uppercase tracking-widest rounded-2xl bg-primary text-white hover:bg-primary-soft transition-all flex items-center justify-center gap-3 shadow-[0_6px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none"
-                onClick={signInWithGoogle}
+                onClick={handleLogin}
               >
                  Start My Learning Journey <ArrowRight size={18} />
               </Button>
