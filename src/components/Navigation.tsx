@@ -28,14 +28,14 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "relative flex flex-col items-center justify-center flex-1 h-14 transition-all duration-300 rounded-full active:scale-90",
+                "relative flex flex-col items-center justify-center flex-1 h-14 transition-all duration-300 rounded-[1.5rem] active:scale-90",
                 isActive ? "text-primary" : "text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300"
               )}
             >
               {isActive && (
                 <motion.div 
                   layoutId="nav-pill"
-                  className="absolute inset-x-1 inset-y-0.5 bg-primary/10 rounded-3xl"
+                  className="absolute inset-x-0 inset-y-[-4px] bg-primary/10 rounded-2xl"
                   transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                 />
               )}

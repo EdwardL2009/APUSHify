@@ -170,13 +170,13 @@ export default function MCQ() {
               <button
                 onClick={() => setSelectedPeriod('all')}
                 className={cn(
-                  "w-full px-8 py-8 rounded-[2rem] text-sm font-black uppercase tracking-[0.2em] transition-all duration-300 border-4",
+                  "w-full px-8 py-5 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] transition-all duration-300 border-4",
                   selectedPeriod === 'all' 
                     ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_6px_0_#059669] active:translate-y-1 active:shadow-none" 
                     : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-emerald-500/20 active:scale-95"
                 )}
               >
-                The Full Journey (1-9)
+                All Units (1-9)
               </button>
               <div className="grid grid-cols-3 gap-4">
                 {APUSH_UNITS.map(unit => (

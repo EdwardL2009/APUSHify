@@ -231,9 +231,8 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans selection:bg-primary/20">
       <div className="max-w-[440px] mx-auto min-h-screen bg-background relative shadow-2xl overflow-hidden md:border-x border-border/50">
-        <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-between pointer-events-none">
-           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">APUSHify</div>
-           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 opacity-60">V.2.0</div>
+        <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-end pointer-events-none">
+           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 opacity-60">V0.3.2</div>
         </header>
 
         <AnimatePresence mode="wait">

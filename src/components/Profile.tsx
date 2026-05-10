@@ -1,10 +1,11 @@
 import { UserProfile } from '../types';
-import { auth } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
-import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles, Camera, Brain } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -12,6 +13,7 @@ import Logo from './Logo';
 
 export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streak = userProfile?.streak || 0;
   
   // Calculate level based on streak (e.g., level up every 5 days)
@@ -36,6 +38,37 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
     });
   };
 
+  const handleSchoolChange = async () => {
+    const newSchool = prompt("Enter your school name:", userProfile?.school || "");
+    if (newSchool !== null && newSchool.trim() !== "" && userProfile) {
+      try {
+        const userRef = doc(db, 'users', userProfile.uid);
+        await updateDoc(userRef, { school: newSchool.trim() });
+        toast.success("School updated!");
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${userProfile.uid}`);
+      }
+    }
+  };
+
+  const handleProfilePicChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && userProfile) {
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+        const dataUrl = event.target?.result as string;
+        try {
+          const userRef = doc(db, 'users', userProfile.uid);
+          await updateDoc(userRef, { photoURL: dataUrl });
+          toast.success("Profile picture updated!");
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `users/${userProfile.uid}`);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const showActionNotImplemented = (label: string) => {
     toast.info(`${label} is coming soon!`, {
       description: "We're currently refining this feature for the best experience."
@@ -46,6 +79,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
     {
       title: "App Settings",
       items: [
+        { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: handleSchoolChange, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
         { icon: darkMode ? Sun : Moon, label: "Appearance", sub: darkMode ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
         { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
       ]
@@ -53,16 +87,24 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
     {
       title: "My Account",
       items: [
-        { icon: Mail, label: "My Email", sub: userProfile?.email, action: () => showActionNotImplemented("Email Settings"), color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
+        { icon: Mail, label: "My Email", sub: userProfile?.email || "No email", action: () => showActionNotImplemented("Email Settings"), color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
         { icon: Shield, label: "Privacy", sub: "Privacy & Rules", action: () => showActionNotImplemented("Privacy Controls"), color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
       ]
     }
   ];
 
   return (
-    <div className="space-y-12 py-8 animate-in fade-in zoom-in duration-700">
-      <header className="flex flex-col items-center space-y-10 pt-4">
-        <div className="relative">
+    <div className="space-y-12 py-8 animate-in fade-in zoom-in duration-700 relative overflow-hidden">
+      {/* AI Design Background */}
+      <div className="absolute top-40 right-[-10%] opacity-[0.03] pointer-events-none rotate-12">
+        <Brain size={300} />
+      </div>
+      <div className="absolute top-20 left-[-5%] opacity-[0.02] pointer-events-none -rotate-12">
+        <Logo size="xl" showText={false} />
+      </div>
+
+      <header className="flex flex-col items-center space-y-10 pt-4 relative z-10">
+        <div className="relative group">
           <motion.div 
             animate={{ scale: [1, 1.05, 1] }}
             transition={{ duration: 4, repeat: Infinity }}
@@ -74,14 +116,24 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
               {userProfile?.name?.charAt(0) || 'U'}
             </AvatarFallback>
           </Avatar>
-          <div className="absolute -bottom-4 -right-4 p-4 bg-gold text-white shadow-xl border-4 border-white dark:border-zinc-900 z-20 rounded-3xl hover:rotate-12 transition-transform">
-            <Sparkles size={24} />
-          </div>
+          <button 
+            onClick={() => fileInputRef.current?.click()}
+            className="absolute -bottom-4 -right-4 p-4 bg-primary text-white shadow-xl border-4 border-white dark:border-zinc-900 z-20 rounded-3xl hover:rotate-12 transition-transform active:scale-95"
+          >
+            <Camera size={24} />
+          </button>
+          <input 
+            type="file" 
+            ref={fileInputRef} 
+            className="hidden" 
+            accept="image/*"
+            onChange={handleProfilePicChange}
+          />
         </div>
         
         <div className="text-center space-y-3">
           <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{userProfile?.name}</h2>
-          <div className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/5 rounded-full border border-primary/10">
+          <div className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/5 rounded-full border border-primary/10 transition-colors">
             <GraduationCap size={16} className="text-primary" />
             <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Student at {userProfile?.school || 'The Academy'}</p>
           </div>
@@ -179,9 +231,9 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
         </Button>
       </div>
 
-      <footer className="text-center pt-8 space-y-6 pb-20">
+      <footer className="text-center pt-8 space-y-6 pb-20 relative z-10">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version Fun.0.1</p>
+          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.2</p>
       </footer>
     </div>
   );

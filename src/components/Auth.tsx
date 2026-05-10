@@ -37,12 +37,7 @@ export default function Auth() {
         className="w-full max-w-sm space-y-20 relative z-10"
       >
         <div className="flex flex-col items-center gap-6">
-          <motion.div
-            animate={{ rotate: [0, 5, -5, 0] }}
-            transition={{ duration: 4, repeat: Infinity }}
-          >
-            <Logo size="xl" />
-          </motion.div>
+          <Logo size="xl" />
           <div className="text-center space-y-2">
             <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">Ready to Review?</h2>
             <p className="text-sm font-bold text-muted-foreground italic px-8 opacity-60 leading-relaxed">
@@ -88,16 +83,6 @@ export default function Auth() {
              </p>
           </div>
         </motion.div>
-      </motion.div>
-      
-      <motion.div 
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.6 }}
-        transition={{ delay: 1 }}
-        className="absolute bottom-10 flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest"
-      >
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-        System Ready for Launch
       </motion.div>
     </div>
   );
