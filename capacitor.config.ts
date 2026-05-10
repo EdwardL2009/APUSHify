@@ -1,7 +1,7 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.youjia.apushify',
+  appId: 'com.youjia.APUSHify',
   appName: 'APUSHify',
   webDir: 'dist',
   server: {

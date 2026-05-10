@@ -1,6 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import { 
-  getAuth, 
+  initializeAuth,
+  browserLocalPersistence,
+  indexedDBLocalPersistence,
+  browserPopupRedirectResolver,
   GoogleAuthProvider, 
   signInWithPopup, 
   signInWithRedirect, 
@@ -16,7 +19,13 @@ import firebaseConfig from '../../firebase-applet-config.json';
 export { firebaseConfig };
 
 const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+
+// Improved initialization for Safari/iOS storage partitioning
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver,
+});
+
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -50,12 +59,15 @@ export const signInWithGoogle = async () => {
     if (isNative()) {
       console.log('Native environment detected, using capacitor-google-auth');
       const gUser = await GoogleAuth.signIn();
+      console.log('Google Auth Native Sign-in response received');
       
-      if (!gUser.authentication.idToken) {
-        throw new Error('Sign-in succeeded but no ID Token was received. Check Web Client ID configuration.');
+      if (!gUser?.authentication?.idToken) {
+        console.error('Missing ID Token. Native User Object:', JSON.stringify(gUser));
+        throw new Error('Sign-in succeeded but no ID Token was received. Verify that your SHA-1 fingerprint is registered in Firebase Console and google-services.json is updated.');
       }
 
       const credential = GoogleAuthProvider.credential(gUser.authentication.idToken);
+      console.log('Exchanging native credential for Firebase session...');
       return await signInWithCredential(auth, credential);
     } else {
       try {
