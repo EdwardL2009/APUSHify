@@ -8,6 +8,9 @@
         "uid": { "type": "string" },
         "name": { "type": "string" },
         "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "school": { "type": "string" },
+        "streak": { "type": "number" },
         "stats": {
           "type": "object",
           "properties": {

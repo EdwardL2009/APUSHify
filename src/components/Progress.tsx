@@ -1,11 +1,11 @@
 import { UserProfile, APUSH_UNITS, CATEGORIES } from '../types';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Target, Zap, TrendingUp, Award, Brain, Sparkles } from 'lucide-react';
+import { Target, TrendingUp, Award, ClipboardCheck, Sparkles, Rocket, Flame } from 'lucide-react';
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { motion } from 'motion/react';
+import Logo from './Logo';
 
 export default function Progress({ userProfile }: { userProfile: UserProfile | null }) {
   const stats = userProfile?.stats;
@@ -56,69 +56,79 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
   }, [unitData, categoryData, stats]);
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700">
-      <header className="space-y-1 px-1">
-        <h1 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">Performance Hub</h1>
-        <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.4em]">Analytics & Mastery Tracking</p>
+    <div className="space-y-12 py-8 animate-in fade-in duration-1000 px-2">
+      <header className="space-y-2 px-2">
+        <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">My Growth</h1>
+        <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Tracking your incredible journey!</p>
       </header>
 
-      {/* Global Stats Grid */}
-      <section className="grid grid-cols-2 gap-4">
+      {/* Global Data Cards */}
+      <section className="grid grid-cols-2 gap-6">
         <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="modern-card p-6 bg-slate-900 dark:bg-zinc-800 text-white flex flex-col justify-between h-40"
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="rounded-[2.5rem] p-10 bg-gradient-to-br from-primary to-primary-soft text-white flex flex-col justify-between h-56 group overflow-hidden relative shadow-2xl shadow-primary/20"
         >
-          <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center backdrop-blur-md">
-            <Zap size={20} className="fill-current text-primary" />
+          <div className="relative z-10 w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-lg">
+            <ClipboardCheck size={28} className="text-white" />
           </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-black italic text-primary leading-none">{stats?.totalQuestions || 0}</div>
-            <div className="text-[8px] font-black uppercase tracking-widest text-white/50">Questions Conquered</div>
+          <div className="relative z-10 space-y-1">
+            <div className="text-5xl font-black italic tracking-tighter text-white leading-none">{stats?.totalQuestions || 0}</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-white/60">Questions Crushed</div>
+          </div>
+          <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:scale-110 group-hover:rotate-12 transition-transform">
+             <Rocket size={100} />
           </div>
         </motion.div>
 
         <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1 }}
-          className="modern-card p-6 bg-white dark:bg-card flex flex-col justify-between h-40"
+          className="rounded-[2.5rem] p-10 bg-white dark:bg-card border-4 border-slate-100 dark:border-zinc-800 flex flex-col justify-between h-56 shadow-xl relative overflow-hidden"
         >
-          <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 flex items-center justify-center">
-            <TrendingUp size={20} className="text-emerald-600" />
+          <div className="absolute -right-6 -bottom-6 opacity-5 rotate-12">
+            <Flame size={120} fill="currentColor" className="text-emerald-500" />
           </div>
-          <div className="space-y-1">
-            <div className="text-3xl font-black italic text-emerald-600 leading-none">{Math.round(recommendations.totalAccuracy)}%</div>
-            <div className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Total Accuracy</div>
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shadow-inner">
+            <TrendingUp size={28} />
+          </div>
+          <div className="space-y-1 relative z-10">
+            <div className="text-5xl font-black italic tracking-tighter text-emerald-600 leading-none">{Math.round(recommendations.totalAccuracy)}%</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Accuracy Score</div>
           </div>
         </motion.div>
       </section>
 
       {/* Focus Area Alert */}
       <motion.div 
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.2 }}
-        className="glass-panel p-6 border-l-4 border-l-primary flex items-start gap-4"
+        className="rounded-[2.5rem] p-10 bg-gold/5 border-4 border-gold/10 flex flex-col gap-8 shadow-inner relative overflow-hidden"
       >
-        <div className="w-10 h-10 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-          <Award size={20} />
+        <div className="absolute -top-10 -right-10 opacity-10">
+          <Sparkles size={150} />
         </div>
-        <div className="space-y-2">
-          <h3 className="text-xs font-black uppercase tracking-widest text-slate-800 dark:text-white">Active Recommendation</h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed font-medium italic">
-            Your accuracy in <span className="text-primary font-black uppercase">{recommendations.weakestCategory?.name || 'various categories'}</span> is below average. 
-            Focus on Unit {recommendations.weakestUnit?.id || 'Curriculum'} today to improve your accuracy.
-          </p>
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gold text-white flex items-center justify-center shadow-lg shadow-gold/20">
+            <Award size={24} />
+          </div>
+          <h3 className="text-xs font-black uppercase tracking-widest text-gold-foreground bg-gold px-4 py-1.5 rounded-full">Golden Study Tip</h3>
         </div>
+        <p className="text-lg text-slate-700 dark:text-slate-200 leading-relaxed font-bold italic relative z-10">
+          "Doing great! To level up faster, try focusing on <span className="text-primary underline decoration-primary/30 decoration-4 underline-offset-8">{recommendations.weakestCategory?.name || 'various categories'}</span>. 
+          Refreshing your knowledge on <span className="text-primary">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you get those big streaks!"
+        </p>
       </motion.div>
 
-      {/* Timeline Mastery */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between px-2">
-          <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Curriculum Mastery</h3>
+      {/* Period Proficiency */}
+      <section className="space-y-8 px-2">
+        <div className="flex items-center gap-3">
+          <div className="w-2 h-8 bg-primary rounded-full" />
+          <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Mastery by Period</h3>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-6">
           {unitData.map((unit, idx) => (
              <motion.div
                key={unit.id}
@@ -126,35 +136,36 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                animate={{ opacity: 1, y: 0 }}
                transition={{ delay: 0.3 + (idx * 0.05) }}
              >
-               <Card className="modern-card p-5 bg-white dark:bg-card border-none hover:shadow-lg transition-all group overflow-hidden">
-                 <div className="flex flex-col items-center gap-4">
-                   <div className="relative w-24 h-24 flex items-center justify-center">
+               <Card className="rounded-[2rem] border-4 border-slate-100 dark:border-zinc-800 p-10 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
+                 <div className="flex flex-col items-center gap-6">
+                   <div className="relative w-28 h-28 flex items-center justify-center">
                      <ResponsiveContainer width="100%" height="100%">
                        <PieChart>
                          <Pie
                            data={unit.chartData}
                            cx="50%"
                            cy="50%"
-                           innerRadius={30}
-                           outerRadius={40}
-                           paddingAngle={2}
+                           innerRadius={40}
+                           outerRadius={50}
+                           paddingAngle={0}
                            dataKey="value"
                            startAngle={90}
                            endAngle={-270}
                            stroke="none"
+                           cornerRadius={8}
                          >
-                           <Cell fill={unit.percentage > 0 ? "var(--color-primary)" : "var(--color-muted)"} opacity={unit.percentage > 0 ? 1 : 0.2} />
-                           <Cell fill="var(--color-muted)" opacity={0.15} />
+                           <Cell fill={unit.percentage > 0 ? "var(--color-primary)" : "var(--color-secondary)"} />
+                           <Cell fill="var(--color-muted)" />
                          </Pie>
                        </PieChart>
                      </ResponsiveContainer>
                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-[13px] font-black text-slate-900 dark:text-white italic leading-none">{Math.round(unit.percentage)}%</span>
+                        <span className="text-lg font-black text-slate-900 dark:text-white italic leading-none">{Math.round(unit.percentage)}%</span>
                      </div>
                    </div>
-                   <div className="text-center space-y-1">
-                      <p className="text-[8px] font-black text-primary uppercase tracking-[0.2em]">Unit {unit.id}</p>
-                      <p className="text-[10px] font-bold text-slate-600 dark:text-slate-300 line-clamp-1 italic">{unit.title}</p>
+                   <div className="text-center space-y-2">
+                      <p className="text-[10px] font-black text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Period {unit.id}</p>
+                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400 line-clamp-1 italic tracking-tight">{unit.title}</p>
                    </div>
                  </div>
                </Card>
@@ -164,31 +175,37 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       </section>
 
       {/* Categorical Breakdown */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between px-2">
-          <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">Categorical Insight</h3>
+      <section className="space-y-8 px-2 pb-10">
+        <div className="flex items-center gap-3">
+          <div className="w-2 h-8 bg-emerald-500 rounded-full" />
+          <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Skill Breakdown</h3>
         </div>
-        <Card className="modern-card p-6 bg-white dark:bg-card border-none space-y-6">
+        <Card className="rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 p-12 bg-white dark:bg-card space-y-12 shadow-2xl">
           {categoryData.map((cat, i) => (
-            <div key={i} className="space-y-2 group">
-              <div className="flex justify-between items-end">
-                <div className="space-y-1">
-                   <p className="text-[10px] items-center gap-1.5 flex h-4 font-black uppercase tracking-widest text-slate-900 dark:text-white leading-none">
+            <div key={i} className="space-y-5">
+              <div className="flex justify-between items-end px-2">
+                <div className="space-y-2">
+                   <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight leading-none">
                      {cat.name}
                    </p>
-                   <p className="text-[8px] font-black text-muted-foreground uppercase opacity-60 leading-none">{cat.total} Questions</p>
+                   <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60 leading-none">{cat.total} points tracked</p>
                 </div>
-                <span className="text-[12px] font-black italic text-primary leading-none">{Math.round(cat.percentage)}%</span>
+                <div className="flex items-baseline gap-1">
+                   <span className="text-2xl font-black italic text-primary leading-none">{Math.round(cat.percentage)}</span>
+                   <span className="text-xs font-black text-primary/40 uppercase">%</span>
+                </div>
               </div>
-              <div className="h-1.5 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+              <div className="h-6 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner relative">
                 <motion.div 
-                  initial={{ width: 0 }}
-                  animate={{ width: `${cat.percentage}%` }}
-                  className={cn(
-                    "h-full transition-all duration-1000",
-                    cat.percentage > 75 ? "bg-emerald-500" : cat.percentage > 50 ? "bg-primary" : "bg-red-500"
-                  )}
-                />
+                   initial={{ width: 0 }}
+                   animate={{ width: `${cat.percentage}%` }}
+                   className={cn(
+                     "h-full transition-all duration-1000 rounded-full relative",
+                     cat.percentage > 75 ? "bg-emerald-500" : "bg-primary"
+                   )}
+                >
+                  {cat.percentage > 0 && <div className="absolute top-0 right-0 w-2 h-full bg-white/20" />}
+                </motion.div>
               </div>
             </div>
           ))}
@@ -196,10 +213,10 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       </section>
 
       {/* Footer */}
-      <footer className="py-8 text-center space-y-4">
-         <Sparkles className="mx-auto text-primary/20 w-8 h-8" />
-         <p className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.4em] leading-relaxed max-w-[200px] mx-auto italic">
-           Syncing mastery with Ridgewood Curriculum Standards
+      <footer className="py-16 text-center space-y-6 border-t-2 border-slate-100 dark:border-zinc-800">
+         <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20" />
+         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed max-w-[280px] mx-auto italic opacity-40">
+           APUSHify Fun-ytics • Making learning a game every single day!
          </p>
       </footer>
     </div>

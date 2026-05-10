@@ -1,55 +1,50 @@
-import { Shield, BookOpen, Cpu } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { BookOpen, Sparkles } from 'lucide-react';
 
 interface LogoProps {
   className?: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
+  theme?: 'dark' | 'light' | 'primary';
 }
 
-export default function Logo({ className, size = 'md', showText = true }: LogoProps) {
+export default function Logo({ className, size = 'md', showText = true, theme = 'primary' }: LogoProps) {
   const sizes = {
-    sm: { container: 'w-8 h-8', icon: 16, text: 'text-lg' },
-    md: { container: 'w-12 h-12', icon: 24, text: 'text-2xl' },
-    lg: { container: 'w-24 h-24', icon: 48, text: 'text-4xl' }
+    sm: { container: 'w-8 h-8', icon: 16, text: 'text-lg', subtext: 'text-[7px]' },
+    md: { container: 'w-12 h-12', icon: 24, text: 'text-2xl', subtext: 'text-[9px]' },
+    lg: { container: 'w-16 h-16', icon: 32, text: 'text-3xl', subtext: 'text-[11px]' },
+    xl: { container: 'w-24 h-24', icon: 48, text: 'text-5xl', subtext: 'text-[14px]' }
   };
 
   const currentSize = sizes[size];
 
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-2", className)}>
+    <div className={cn("flex items-center gap-4", className)}>
       <div className={cn(
-        "relative flex items-center justify-center bg-primary rounded-2xl rotate-45 shadow-lg shadow-primary/20",
-        currentSize.container
+        "relative shrink-0 flex items-center justify-center rounded-2xl shadow-[0_4px_0_rgba(0,0,0,0.1)] transition-transform hover:scale-110",
+        currentSize.container,
+        theme === 'primary' ? "bg-primary text-white" : theme === 'dark' ? "bg-slate-900 text-white" : "bg-white text-primary border-2 border-primary/20 shadow-none"
       )}>
-        <div className="-rotate-45 relative flex items-center justify-center">
-          <Shield 
-            size={currentSize.icon + 4} 
-            className="text-white fill-white/10" 
-            strokeWidth={2.5}
-          />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="relative group">
-              <BookOpen 
-                size={currentSize.icon / 1.5} 
-                className="text-white absolute transition-opacity duration-300 group-hover:opacity-0" 
-              />
-              <Cpu 
-                size={currentSize.icon / 1.5} 
-                className="text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100" 
-              />
-            </div>
-          </div>
+        <BookOpen size={currentSize.icon} className="relative z-10" />
+        <div className="absolute top-1 right-1">
+          <Sparkles size={currentSize.icon * 0.4} className="text-gold" />
         </div>
       </div>
+
       {showText && (
-        <div className="mt-1">
+        <div className="flex flex-col">
           <h1 className={cn(
-            "font-black tracking-tighter text-slate-900 dark:text-white uppercase italic leading-none",
+            "font-black tracking-tight text-slate-900 dark:text-white leading-none",
             currentSize.text
           )}>
-            APUSH<span className="text-primary italic">ify</span>
+            APUSH<span className="text-primary">ify</span>
           </h1>
+          <p className={cn(
+            "uppercase tracking-widest font-bold text-muted-foreground mt-1 leading-none",
+            currentSize.subtext
+          )}>
+            Learning is Fun
+          </p>
         </div>
       )}
     </div>

@@ -6,6 +6,9 @@ export default [
   },
   {
     files: ['*.rules', 'firestore.rules', 'DRAFT_firestore.rules'],
+    languageOptions: {
+      parser: firebaseRulesPlugin.parser,
+    },
     plugins: {
       '@firebase/security-rules': firebaseRulesPlugin
     },

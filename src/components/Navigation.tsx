@@ -1,4 +1,4 @@
-import { Home, BookOpen, Brain, BarChart3, User } from 'lucide-react';
+import { Home, ClipboardCheck, Sparkles, LineChart, UserCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion } from 'motion/react';
 
@@ -9,31 +9,16 @@ interface NavigationProps {
 
 export default function Navigation({ activeTab, setActiveTab }: NavigationProps) {
   const tabs = [
-    { id: 'mcq', icon: BookOpen, label: 'Quiz' },
-    { id: 'flashcards', icon: Brain, label: 'Cards' },
+    { id: 'mcq', icon: ClipboardCheck, label: 'Quest' },
+    { id: 'flashcards', icon: Sparkles, label: 'Cards' },
     { id: 'home', icon: Home, label: 'Home' },
-    { id: 'progress', icon: BarChart3, label: 'Stats' },
-    { id: 'profile', icon: User, label: 'Menu' },
+    { id: 'progress', icon: LineChart, label: 'Growth' },
+    { id: 'profile', icon: UserCircle, label: 'Me' },
   ];
 
   return (
-    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-[400px] px-4 z-[100]">
-      <nav className="glass-panel rounded-[2.5rem] flex justify-between items-center h-18 px-3 relative overflow-hidden">
-        {/* Animated Background Selector */}
-        <div className="absolute inset-0 pointer-events-none px-3 flex justify-between items-center">
-           {tabs.map((tab) => (
-             <div key={`bg-${tab.id}`} className="w-[18%] h-12 relative flex items-center justify-center">
-                {activeTab === tab.id && (
-                  <motion.div 
-                    layoutId="nav-bg"
-                    className="absolute inset-0 bg-primary/10 rounded-3xl"
-                    transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                  />
-                )}
-             </div>
-           ))}
-        </div>
-
+    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-full max-w-[440px] px-4 z-[100]">
+      <nav className="bg-white/90 dark:bg-zinc-900/90 backdrop-blur-2xl rounded-[2.5rem] flex justify-between items-center h-20 px-3 shadow-[0_20px_50px_rgba(0,0,0,0.15)] border-2 border-slate-100 dark:border-zinc-800">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -43,32 +28,34 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "relative flex flex-col items-center justify-center w-[18%] h-12 transition-all duration-300 rounded-[2rem]",
-                isActive ? "text-primary" : "text-muted-foreground hover:text-slate-600 dark:hover:text-slate-300"
+                "relative flex flex-col items-center justify-center flex-1 h-14 transition-all duration-300 rounded-full active:scale-90",
+                isActive ? "text-primary" : "text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300"
               )}
             >
-              <div className="relative">
+              {isActive && (
+                <motion.div 
+                  layoutId="nav-pill"
+                  className="absolute inset-x-1 inset-y-0.5 bg-primary/10 rounded-3xl"
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                />
+              )}
+              
+              <div className="relative flex flex-col items-center">
                 <Icon 
-                  size={idx(tab.id) === 2 ? 24 : 20} 
-                  strokeWidth={isActive ? 2.5 : 2} 
+                  size={idx(tab.id) === 2 ? 26 : 22} 
+                  strokeWidth={isActive ? 3 : 2} 
                   className={cn(
-                    "transition-transform duration-300",
-                    isActive && "scale-110"
+                    "transition-transform",
+                    isActive ? "scale-110 -translate-y-0.5" : ""
                   )}
                 />
-                {isActive && (
-                  <motion.div 
-                    layoutId="active-dot"
-                    className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-primary"
-                  />
-                )}
+                <span className={cn(
+                  "text-[9px] font-black uppercase tracking-widest mt-1 transition-all",
+                  isActive ? "opacity-100" : "opacity-0 h-0"
+                )}>
+                  {tab.label}
+                </span>
               </div>
-              <span className={cn(
-                "text-[8px] font-black uppercase tracking-[0.2em] transition-all absolute -bottom-5",
-                isActive ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
-              )}>
-                {tab.label}
-              </span>
             </button>
           );
         })}

@@ -1,15 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, limit } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
 import { Note, UserProfile, APUSH_UNITS } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
-import { aiService } from '../lib/ai-services';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, Trash2, Cpu, FileText, Sparkles, ChevronRight, Brain, Zap, Target, ArrowRight } from 'lucide-react';
+import { FileText, ChevronRight, Target, ArrowRight, Sparkles, BookOpen, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { cn } from '../lib/utils';
+import Logo from './Logo';
 
 export default function Home({ 
   userProfile, 
@@ -20,7 +20,6 @@ export default function Home({
 }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [isAdmin] = useState(auth.currentUser?.email === 'youjialiu2009@gmail.com');
-  const [hoveredUnit, setHoveredUnit] = useState<string | null>(null);
 
   useEffect(() => {
     const q = query(
@@ -34,16 +33,6 @@ export default function Home({
       handleFirestoreError(error, OperationType.LIST, 'notes');
     });
   }, []);
-
-  const deleteNote = async (id: string) => {
-    if (!auth.currentUser || !isAdmin) return;
-    try {
-      await deleteDoc(doc(db, `notes/${id}`));
-      toast.success("Note removed");
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, `notes/${id}`);
-    }
-  };
 
   const lastUnitData = useMemo(() => {
     if (!userProfile?.stats?.unitsProgress) return null;
@@ -66,72 +55,88 @@ export default function Home({
   const firstName = userProfile?.name?.split(' ')[0] || 'Friend';
 
   return (
-    <div className="space-y-8 pb-12 px-1">
-      {/* Dynamic Header */}
-      <header className="relative py-4">
+    <div className="space-y-12 pb-24 px-2 pt-4">
+      {/* Playful Header */}
+      <header className="flex items-center justify-between">
         <motion.div 
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="space-y-1.5"
+          className="space-y-1"
         >
-          <div className="flex items-baseline gap-2">
-            <h2 className="text-3xl font-black text-slate-900 dark:text-f8fafc tracking-tighter uppercase italic leading-none">
-              Welcome, {firstName}
+          <div className="flex items-center gap-2">
+            <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+              Hey, {firstName}! 
             </h2>
-            <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+            <motion.span 
+              animate={{ rotate: [0, 20, 0] }}
+              transition={{ duration: 2, repeat: Infinity }}
+              className="text-3xl"
+            >
+              👋
+            </motion.span>
           </div>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.3em]">
-            Curriculum Mastery in Progress
+          <p className="text-xs text-muted-foreground font-bold uppercase tracking-widest bg-yellow-400/10 px-3 py-1 rounded-full w-fit">
+            Ready for a quick study quest?
           </p>
         </motion.div>
+        <Logo size="sm" showText={false} className="hover:rotate-12 transition-transform" />
       </header>
 
       {/* Hero: Jump Back In */}
       {lastUnitData ? (
         <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
+          initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1 }}
+          transition={{ type: "spring", damping: 15 }}
         >
-          <Card className="modern-card overflow-hidden group border-none bg-gradient-to-br from-primary/5 via-card to-card p-6 flex items-center justify-between">
-            <div className="space-y-4 flex-1">
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[9px] font-black uppercase tracking-widest leading-none">
-                  <Target size={10} strokeWidth={3} /> Current Focus
-                </span>
-                <h3 className="text-2xl font-black text-slate-900 dark:text-white uppercase italic tracking-tight">Unit {lastUnitData.id}</h3>
+          <Card className="modern-card overflow-hidden group border-none bg-gradient-to-br from-white to-slate-50 dark:from-zinc-800 dark:to-zinc-900 p-10 flex items-center justify-between relative">
+            <div className="absolute top-0 right-0 p-8 opacity-5">
+              <Rocket size={120} className="-rotate-45" />
+            </div>
+            
+            <div className="space-y-8 flex-1 relative z-10">
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                    <Target size={16} strokeWidth={3} />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-primary leading-none">Your Next Quest</span>
+                </div>
+                <h3 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter">Period {lastUnitData.id}</h3>
               </div>
               <Button 
                 onClick={() => setActiveTab('mcq')}
-                className="btn-primary rounded-xl h-11 group/btn"
+                size="lg"
+                className="bg-primary text-white hover:bg-primary/90 font-black uppercase tracking-widest px-10 h-16 rounded-2xl shadow-[0_6px_0_rgba(114,28,36,0.2)] active:translate-y-1 active:shadow-none transition-all"
               >
-                Keep Grinding <ArrowRight className="ml-2 group-hover:translate-x-1 transition-transform" size={16} />
+                Jump In & Learn <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform" size={18} />
               </Button>
             </div>
             
-            <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <div className="relative w-40 h-40 shrink-0 flex items-center justify-center scale-110">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={lastUnitData.chartData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={36}
-                    outerRadius={46}
+                    innerRadius={55}
+                    outerRadius={70}
                     dataKey="value"
                     startAngle={90}
                     endAngle={-270}
                     stroke="none"
-                    paddingAngle={2}
+                    paddingAngle={0}
+                    cornerRadius={10}
                   >
-                    <Cell fill="var(--color-primary)" className="drop-shadow-[0_0_8px_rgba(114,28,36,0.3)]" />
-                    <Cell fill="var(--color-muted)" opacity={0.3} />
+                    <Cell fill="var(--color-primary)" />
+                    <Cell fill="var(--color-secondary)" />
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-lg font-black text-slate-900 dark:text-white italic leading-none">{lastUnitData.percentage}%</span>
-                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest mt-0.5">Accuracy</span>
+                <span className="text-3xl font-black text-slate-900 dark:text-white leading-none">{lastUnitData.percentage}%</span>
+                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mt-1">Mastery</span>
               </div>
             </div>
           </Card>
@@ -141,149 +146,135 @@ export default function Home({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           onClick={() => setActiveTab('mcq')}
-          className="modern-card p-8 bg-primary cursor-pointer group relative overflow-hidden"
+          className="modern-card p-12 bg-primary text-white cursor-pointer group relative overflow-hidden text-center"
         >
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="space-y-2">
-              <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter leading-none">Start Your First Session</h3>
-              <p className="text-white/70 text-[10px] font-black uppercase tracking-[0.2em]">Unlock your APUSH potential</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white">
-              <ArrowRight size={24} />
-            </div>
+          <div className="absolute -left-10 -bottom-10 opacity-10">
+             <BookOpen size={200} />
           </div>
-          <Brain className="absolute -bottom-8 -right-8 w-40 h-40 text-white/10 -rotate-12 group-hover:rotate-0 transition-transform duration-500" />
+          <div className="relative z-10 space-y-6">
+            <h3 className="text-4xl font-black uppercase tracking-tighter leading-none italic">Let's Explore!</h3>
+            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">Start your first learning drill today</p>
+            <Button size="lg" className="bg-white text-primary hover:bg-slate-100 uppercase tracking-widest font-black py-8 px-12 rounded-3xl shadow-2xl">
+              Launch Drill
+            </Button>
+          </div>
         </motion.div>
       )}
 
-      {/* Core Interaction Grid */}
-      <section className="grid grid-cols-2 gap-4">
+      {/* Fun Selection Grid */}
+      <section className="grid grid-cols-2 gap-6">
         <motion.button 
-          whileHover={{ scale: 1.02 }}
+          whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('mcq')}
-          className="relative group rounded-[2rem] p-6 text-center border border-border/50 bg-white dark:bg-card shadow-soft-xl flex flex-col items-center justify-center h-40 overflow-hidden"
+          className="relative group rounded-[2.5rem] p-10 text-center border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-card transition-all hover:border-primary/20 flex flex-col items-center justify-center h-56 shadow-xl"
         >
-          <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary transition-colors group-hover:bg-primary group-hover:text-white mb-3">
-            <Zap size={22} className="fill-current" />
+          <div className="w-20 h-20 rounded-3xl bg-rose-500/10 flex items-center justify-center text-rose-500 mb-6 transition-transform group-hover:scale-110 shadow-inner">
+             <Target size={36} />
           </div>
-          <div className="space-y-1">
-            <h3 className="text-lg font-black text-slate-900 dark:text-white uppercase italic tracking-tight leading-none">Drills</h3>
-            <p className="text-[9px] text-muted-foreground font-black uppercase tracking-widest">Rapid Recall</p>
+          <div className="space-y-2">
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Drills</h3>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Level Up Fast</p>
           </div>
         </motion.button>
 
         <motion.button 
-          whileHover={{ scale: 1.02 }}
+          whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('flashcards')}
-          className="relative group rounded-[2rem] p-6 text-center border border-border/50 bg-slate-900 dark:bg-zinc-800 shadow-soft-xl flex flex-col items-center justify-center h-40 overflow-hidden"
+          className="relative group rounded-[2.5rem] p-10 text-center border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-card transition-all hover:border-primary/20 flex flex-col items-center justify-center h-56 shadow-xl"
         >
-          <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-white backdrop-blur-md group-hover:bg-white group-hover:text-slate-900 transition-colors mb-3">
-            <FileText size={22} />
+          <div className="w-20 h-20 rounded-3xl bg-amber-500/10 flex items-center justify-center text-amber-500 mb-6 transition-transform group-hover:scale-110 shadow-inner">
+            <BookOpen size={36} />
           </div>
-          <div className="space-y-1">
-            <h3 className="text-lg font-black text-white uppercase italic tracking-tight leading-none">Cards</h3>
-            <p className="text-[9px] text-white/50 font-black uppercase tracking-widest">Memorization</p>
+          <div className="space-y-2">
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Cards</h3>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Pro Concepts</p>
           </div>
-          <Sparkles className="absolute -bottom-4 -right-4 w-24 h-24 text-white/5 rotate-12 group-hover:rotate-0 transition-transform duration-700" />
         </motion.button>
       </section>
 
       {/* Curriculum Roadmap */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between px-2">
-          <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">The Timeline</h3>
-          <span className="text-[8px] font-black text-primary uppercase bg-primary/5 px-2 py-0.5 rounded">9 Units Total</span>
+      <section className="space-y-8 px-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-2 h-8 bg-gold rounded-full" />
+            <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Historical Periods</h3>
+          </div>
+          <span className="text-[9px] font-black text-primary uppercase bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20 tracking-widest">9 Units to Master</span>
         </div>
-        <div className="flex overflow-x-auto pb-4 gap-3 no-scrollbar -mx-2 px-2 snap-x">
+        <div className="grid grid-cols-3 gap-4">
           {APUSH_UNITS.map((unit, idx) => (
             <motion.button 
               key={unit.id}
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
+              initial={{ opacity: 0, scale: 0.8 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
               transition={{ delay: idx * 0.05 }}
               onClick={() => setActiveTab('mcq')}
-              onHoverStart={() => setHoveredUnit(unit.id)}
-              onHoverEnd={() => setHoveredUnit(null)}
               className={cn(
-                "flex-none w-28 aspect-square rounded-[2rem] flex flex-col items-center justify-center transition-all duration-300 border-2 snap-center",
-                hoveredUnit === unit.id 
-                  ? "bg-primary border-primary text-white shadow-lg shadow-primary/20 scale-105" 
-                  : "bg-white dark:bg-zinc-900 border-slate-100 dark:border-zinc-800 text-slate-800 dark:text-slate-200"
+                "aspect-square rounded-[2rem] flex flex-col items-center justify-center transition-all duration-300 border-4 relative overflow-hidden group shadow-lg active:scale-95",
+                userProfile?.stats?.unitsProgress?.[unit.id]?.total 
+                  ? "bg-white dark:bg-zinc-900 border-primary text-primary" 
+                  : "bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-400 grayscale opacity-60"
               )}
             >
-              <span className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-1 leading-none">Unit</span>
-              <span className="text-3xl font-black italic leading-none">{unit.id}</span>
+              <div className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-5 transition-opacity" />
+              <span className="text-[10px] font-black uppercase tracking-widest opacity-40 mb-1 leading-none">P</span>
+              <span className="text-3xl font-black italic underline decoration-gold/50 underline-offset-4">{unit.id}</span>
             </motion.button>
           ))}
         </div>
       </section>
 
-      {/* Recent Updates Hub */}
-      <section className="space-y-4">
+      {/* Interactive Feed */}
+      <section className="space-y-6 pb-12">
         <div className="flex items-center justify-between px-2">
-          <h3 className="text-[10px] font-black uppercase tracking-[0.25em] text-muted-foreground">Public Feed</h3>
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 font-black text-[8px] text-slate-500 uppercase">
-             <div className="w-1 h-1 rounded-full bg-green-500" /> Live Updates
-          </div>
+           <div className="flex items-center gap-3">
+              <div className="w-2 h-8 bg-rose-500 rounded-full" />
+              <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">New Discoveries</h3>
+           </div>
         </div>
         
-        <div className="space-y-3">
+        <div className="space-y-4 px-2">
           <AnimatePresence mode="popLayout">
             {notes.length === 0 ? (
               <motion.div 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="py-16 text-center modern-card bg-slate-50/50 dark:bg-zinc-900/50 border-dashed border-2"
+                className="py-20 text-center border-dashed border-4 border-slate-200 dark:border-zinc-800 rounded-[2.5rem] bg-slate-50/50 dark:bg-zinc-900/50"
               >
-                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground italic">Syncing curriculum updates...</p>
+                <Sparkles className="mx-auto text-primary/20 mb-4" size={48} />
+                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground italic">Fetching high-score content...</p>
               </motion.div>
             ) : (
               notes.slice(0, 5).map((note, idx) => (
                 <motion.div
                   key={note.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: idx * 0.1 }}
                 >
                   <Card 
-                    className="modern-card border-none bg-white dark:bg-card hover:bg-slate-50/50 dark:hover:bg-zinc-800/50 transition-colors group cursor-pointer"
+                    className="group cursor-pointer rounded-[2rem] bg-white dark:bg-card border-none hover:shadow-2xl transition-all p-7 flex items-center justify-between shadow-xl ring-1 ring-slate-100 dark:ring-zinc-800"
                     onClick={() => setActiveTab('flashcards')}
                   >
-                    <div className="p-5 flex items-center justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary group-hover:scale-110 transition-transform duration-300">
-                          <FileText size={20} />
-                        </div>
-                        <div className="space-y-1">
-                          <h4 className="text-[15px] font-black text-slate-900 dark:text-white uppercase tracking-tight italic leading-none group-hover:text-primary transition-colors">
-                            {note.title}
-                          </h4>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="text-[8px] h-4 rounded px-1.5 font-bold uppercase tracking-widest border-slate-200 text-muted-foreground whitespace-nowrap">
-                              {note.category}
-                            </Badge>
-                            <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-zinc-700 shrink-0" />
-                            <span className="text-[8px] font-black text-primary uppercase tracking-widest whitespace-nowrap">Unit {note.unit}</span>
-                          </div>
+                    <div className="flex items-center gap-6">
+                      <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-zinc-800 flex items-center justify-center text-rose-200 group-hover:text-rose-500 group-hover:bg-rose-100 transition-all shadow-inner">
+                        <FileText size={24} />
+                      </div>
+                      <div className="space-y-2">
+                        <h4 className="text-lg font-black text-slate-900 dark:text-white tracking-tight group-hover:text-primary transition-colors">
+                          {note.title}
+                        </h4>
+                        <div className="flex items-center gap-3">
+                          <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest bg-rose-500/5 px-2 py-0.5 rounded-full">{note.category}</span>
+                          <span className="text-[10px] font-black text-muted-foreground uppercase opacity-40">Unit {note.unit}</span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        {isAdmin && (
-                          <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            onClick={(e) => { e.stopPropagation(); deleteNote(note.id); }}
-                            className="text-slate-300 hover:text-red-500 h-8 w-8 transition-colors"
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        )}
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all duration-300">
-                          <ChevronRight size={18} className="text-slate-300 group-hover:text-white" />
-                        </div>
-                      </div>
+                    </div>
+                    <div className="w-10 h-10 rounded-full bg-slate-50 dark:bg-zinc-800 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
+                      <ChevronRight size={20} />
                     </div>
                   </Card>
                 </motion.div>
@@ -291,12 +282,6 @@ export default function Home({
             )}
           </AnimatePresence>
         </div>
-        
-        {notes.length > 5 && (
-          <Button variant="ghost" className="w-full text-muted-foreground hover:text-primary transition-colors h-10 text-[9px] font-black uppercase tracking-[0.3em]">
-            See Curriculum Library
-          </Button>
-        )}
       </section>
     </div>
   );

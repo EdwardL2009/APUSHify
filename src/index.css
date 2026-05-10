@@ -7,39 +7,32 @@
     --font-heading: "Outfit", sans-serif;
     --font-sans: "Inter", sans-serif;
     
-    /* Ridgewood Maroon Palette - Refined */
-    --color-primary: #721c24; 
-    --color-primary-soft: #9c2e3a;
+    /* Duolingo-inspired Palette */
+    --color-primary: #9c2e3a; 
+    --color-primary-soft: #c54b5a;
+    --color-primary-dark: #7a222c;
     --color-primary-foreground: #ffffff;
-    --color-background: #fbfbfc;
-    --color-foreground: #020617;
+    --color-off-white: #fdfdfd;
+    --color-background: #fdfdfd;
+    --color-foreground: #2d2d2d;
     
     --color-card: #ffffff;
-    --color-card-foreground: #020617;
+    --color-card-foreground: #2d2d2d;
     
-    --color-popover: #ffffff;
-    --color-popover-foreground: #020617;
-    
-    --color-secondary: #f1f5f9;
-    --color-secondary-foreground: #721c24;
-    
-    --color-muted: #f8fafc;
-    --color-muted-foreground: #64748b;
-    
-    --color-accent: #fef2f2;
-    --color-accent-foreground: #721c24;
-    
-    --color-destructive: #ef4444;
-    --color-destructive-foreground: #ffffff;
-    
-    --color-border: #f1f5f9;
-    --color-input: #f1f5f9;
-    --color-ring: #721c24;
+    --color-gold: #ffc107;
+    --color-gold-foreground: #000000;
 
-    /* Glass Effect Semantic Colors */
-    --color-glass-bg: rgba(255, 255, 255, 0.7);
-    --color-glass-border: rgba(255, 255, 255, 0.4);
-    --color-glass-shadow: rgba(0, 0, 0, 0.05);
+    --color-secondary: #f0f0f0;
+    --color-secondary-foreground: #9c2e3a;
+    
+    --color-muted: #f7f7f7;
+    --color-muted-foreground: #777777;
+    
+    --color-border: #e5e5e5;
+    --color-input: #e5e5e5;
+
+    --color-glass-bg: rgba(255, 255, 255, 0.8);
+    --color-glass-border: rgba(0, 0, 0, 0.05);
 
     --radius-sm: 0.5rem;
     --radius-md: 0.75rem;
@@ -48,58 +41,50 @@
     --radius-2xl: 2.25rem;
     --radius-3xl: 3rem;
 
-    --shadow-glass: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
-    --shadow-soft-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+    --shadow-soft-xl: 0 8px 30px rgba(0, 0, 0, 0.04);
 }
 
 .dark {
-    --color-background: #020617;
-    --color-foreground: #f8fafc;
+    --color-background: #0f172a; /* Slate/Navy */
+    --color-foreground: #f1f5f9;
     
-    --color-card: #0f172a;
-    --color-card-foreground: #f8fafc;
+    --color-card: #1e293b;
+    --color-card-foreground: #f1f5f9;
     
-    --color-popover: #0f172a;
-    --color-popover-foreground: #f8fafc;
-    
-    --color-primary: #9c2e3a;
+    --color-primary: #c54b5a;
+    --color-primary-dark: #9c2e3a;
     --color-primary-foreground: #ffffff;
     
-    --color-secondary: #1e293b;
-    --color-secondary-foreground: #f8fafc;
-    
+    --color-gold: #fbbf24;
+
     --color-muted: #1e293b;
     --color-muted-foreground: #94a3b8;
     
-    --color-accent: #1e293b;
-    --color-accent-foreground: #f8fafc;
-    
-    --color-destructive: #991b1b;
-    --color-destructive-foreground: #ffffff;
-    
-    --color-border: #1e293b;
-    --color-input: #1e293b;
-    --color-ring: #9c2e3a;
+    --color-border: #334155;
+    --color-input: #334155;
 
-    --color-glass-bg: rgba(15, 23, 42, 0.7);
-    --color-glass-border: rgba(255, 255, 255, 0.08);
-    --color-glass-shadow: rgba(0, 0, 0, 0.2);
+    --color-glass-bg: rgba(30, 41, 59, 0.8);
+    --color-glass-border: rgba(255, 255, 255, 0.05);
 }
 
 :root {
-    --radius: 1.5rem;
+    --radius: 1.25rem;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
-    @apply bg-background text-foreground selection:bg-primary/10 selection:text-primary;
+    @apply bg-background text-foreground selection:bg-primary/20 selection:text-primary;
     background-image: 
-        radial-gradient(at 0% 0%, rgba(114, 28, 36, 0.03) 0px, transparent 50%),
-        radial-gradient(at 100% 100%, rgba(114, 28, 36, 0.03) 0px, transparent 50%);
+        radial-gradient(circle at 2px 2px, rgba(0, 0, 0, 0.015) 1px, transparent 0);
+    background-size: 32px 32px;
     background-attachment: fixed;
+  }
+  .dark body {
+    background-image: 
+        radial-gradient(circle at 2px 2px, rgba(255, 255, 255, 0.01) 1px, transparent 0);
   }
   html {
     @apply font-sans antialiased scroll-smooth;
@@ -111,27 +96,27 @@
 
 @layer components {
   .glass-panel {
-    @apply bg-glass-bg backdrop-blur-xl border border-glass-border shadow-glass;
+    @apply bg-glass-bg backdrop-blur-2xl border border-glass-border;
   }
   
   .modern-card {
-    @apply bg-card rounded-3xl border border-border/40 shadow-soft-xl transition-all duration-300 hover:shadow-2xl hover:-translate-y-1;
+    @apply bg-card rounded-3xl border-2 border-border/50 shadow-soft-xl transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
   }
-
+ 
   .btn-primary {
-    @apply bg-primary text-primary-foreground font-heading font-semibold uppercase tracking-wider px-6 py-3 rounded-2xl shadow-lg shadow-primary/20 transition-all active:scale-95 hover:brightness-110;
+    @apply bg-primary text-primary-foreground font-heading font-bold uppercase tracking-widest px-6 py-4 rounded-2xl shadow-[0_4px_0_rgba(0,0,0,0.1)] transition-all active:translate-y-1 active:shadow-none hover:brightness-110;
   }
 }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
+  width: 4px;
 }
 ::-webkit-scrollbar-track {
   @apply bg-transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-200/50 dark:bg-zinc-800/50 rounded-full;
+  @apply bg-slate-200/40 dark:bg-zinc-800/40 rounded-full;
 }
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-300 dark:bg-zinc-700;

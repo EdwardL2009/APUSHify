@@ -1,15 +1,19 @@
-import { ai, MODELS } from './gemini';
-import { Type } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import { Question, Flashcard } from '../types';
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const MODELS = {
+  flash: "gemini-3-flash-preview",
+  pro: "gemini-3.1-pro-preview"
+};
 
 export const aiService = {
   async synthesizeNotes(content: string) {
     const response = await ai.models.generateContent({
       model: MODELS.flash,
       contents: `Synthesize the following AP US History notes. Categorize them into one of these: Units 1-9, and one of these themes: Domestic Policy, Foreign Policy, Acts, Supreme Court Cases, or Other.
-      
       Return as JSON with keys: title, summary, unit, category.
-      
       Notes: ${content}`,
       config: {
         responseMimeType: "application/json",
@@ -18,13 +22,15 @@ export const aiService = {
           properties: {
             title: { type: Type.STRING },
             summary: { type: Type.STRING },
-            unit: { type: Type.STRING, description: "Just the number 1-9" },
+            unit: { type: Type.STRING },
             category: { type: Type.STRING }
-          }
+          },
+          required: ["title", "summary", "unit", "category"]
         }
       }
     });
-    return JSON.parse(response.text);
+
+    return JSON.parse(response.text || "{}");
   },
 
   async generateQuestions(noteContent: string, count: number = 3): Promise<Question[]> {
@@ -33,7 +39,6 @@ export const aiService = {
       contents: `Generate ${count} multiple choice questions for AP US History based on these notes. 
       Include 4 options, the correct answer index (0-3), and an explanation.
       Also include the unit (1-9) and category (Domestic Policy, Foreign Policy, Acts, Supreme Court Cases, or Other).
-      
       Notes: ${noteContent}`,
       config: {
         responseMimeType: "application/json",
@@ -48,14 +53,15 @@ export const aiService = {
               explanation: { type: Type.STRING },
               unit: { type: Type.STRING },
               category: { type: Type.STRING },
-              difficulty: { type: Type.STRING, enum: ["Simple", "Challenging"] }
+              difficulty: { type: Type.STRING }
             },
             required: ["text", "options", "correctAnswer", "explanation", "unit", "category", "difficulty"]
           }
         }
       }
     });
-    return JSON.parse(response.text);
+
+    return JSON.parse(response.text || "[]");
   },
 
   async generateFlashcards(noteContent: string): Promise<Partial<Flashcard>[]> {
@@ -64,7 +70,6 @@ export const aiService = {
       contents: `Generate 5 flashcards for AP US History based on these notes.
       Each card should have a 'front' and a 'back'.
       Include the unit (1-9) and category.
-      
       Notes: ${noteContent}`,
       config: {
         responseMimeType: "application/json",
@@ -77,12 +82,14 @@ export const aiService = {
               back: { type: Type.STRING },
               unit: { type: Type.STRING },
               category: { type: Type.STRING }
-            }
+            },
+            required: ["front", "back", "unit", "category"]
           }
         }
       }
     });
-    return JSON.parse(response.text);
+
+    return JSON.parse(response.text || "[]");
   },
 
   async getDetailedExplanation(question: string, correctAnswer: string, userAnswer: string, context: string) {
@@ -93,9 +100,9 @@ export const aiService = {
       Correct Answer: ${correctAnswer}
       User's Answer: ${userAnswer}
       Context: ${context}
-      
-      Keep it high-density, informative, and professional. Focus on historical context and why other options might have been misleading.`,
+      Keep it high-density, informative, and professional. Focus on historical context and why other options might have been misleading.`
     });
-    return response.text;
+
+    return response.text || "";
   }
 };

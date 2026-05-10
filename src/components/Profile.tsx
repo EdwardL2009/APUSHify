@@ -3,13 +3,20 @@ import { auth } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
-import { LogOut, Settings, Award, Shield, Mail, Moon, Sun, ChevronRight, Share2, Star } from 'lucide-react';
+import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { cn } from '@/lib/utils';
+import Logo from './Logo';
 
 export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const streak = userProfile?.streak || 0;
+  
+  // Calculate level based on streak (e.g., level up every 5 days)
+  const streakPerLevel = 5;
+  const level = Math.floor(streak / streakPerLevel) + 1;
+  const progressToNextLevel = (streak % streakPerLevel) / streakPerLevel * 100;
 
   const toggleTheme = () => {
     const isDark = document.documentElement.classList.toggle('dark');
@@ -21,109 +28,144 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
 
   const settingsGroups = [
     {
-      title: "Tactical settings",
+      title: "App Settings",
       items: [
-        { icon: darkMode ? Sun : Moon, label: "Theme Mode", sub: darkMode ? "Light" : "Dark", action: toggleTheme, color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/30" },
-        { icon: Settings, label: "Preferences", sub: "Quiz Difficulty", color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
+        { icon: darkMode ? Sun : Moon, label: "Magic Theme", sub: darkMode ? "Sunlight Mode" : "Darkness Mode", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
+        { icon: Settings, label: "My Preferences", sub: "Make it just right", color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
       ]
     },
     {
-      title: "Account & Security",
+      title: "My Account",
       items: [
-        { icon: Mail, label: "Email Address", sub: userProfile?.email, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-950/30" },
-        { icon: Shield, label: "Privacy Policy", sub: "Data Permissions", color: "text-orange-500", bg: "bg-orange-50 dark:bg-orange-950/30" },
+        { icon: Mail, label: "My Email", sub: userProfile?.email, color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
+        { icon: Shield, label: "Safe & Sound", sub: "Privacy & Rules", color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
       ]
     }
   ];
 
   return (
-    <div className="space-y-10 animate-in fade-in duration-700">
-      <header className="flex flex-col items-center space-y-6 pt-4">
-        <div className="relative group">
+    <div className="space-y-12 py-8 animate-in fade-in zoom-in duration-700">
+      <header className="flex flex-col items-center space-y-10 pt-4">
+        <div className="relative">
           <motion.div 
-            animate={{ rotate: 360 }}
-            transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-            className="absolute -inset-4 bg-gradient-to-tr from-primary/40 via-transparent to-primary/40 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity"
+            animate={{ scale: [1, 1.05, 1] }}
+            transition={{ duration: 4, repeat: Infinity }}
+            className="absolute -inset-1 bg-gradient-to-tr from-primary via-gold to-primary rounded-[3rem] blur-xl opacity-20"
           />
-          <Avatar className="w-32 h-32 border-4 border-white dark:border-zinc-800 shadow-2xl relative z-10 transition-transform hover:scale-105 duration-500 outline outline-offset-4 outline-primary/10">
+          <Avatar className="w-40 h-40 border-8 border-white dark:border-zinc-800 shadow-2xl relative z-10 rounded-[3rem]">
             <AvatarImage src={userProfile?.photoURL || ''} />
-            <AvatarFallback className="bg-slate-50 dark:bg-zinc-800 text-slate-300 text-3xl font-black italic">
+            <AvatarFallback className="bg-slate-100 dark:bg-zinc-800 text-slate-400 text-5xl font-black rounded-none">
               {userProfile?.name?.charAt(0) || 'U'}
             </AvatarFallback>
           </Avatar>
-          <motion.div 
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.3, type: "spring" }}
-            className="absolute -bottom-1 -right-1 p-2.5 bg-primary text-white rounded-2xl shadow-xl border-4 border-white dark:border-zinc-900 z-20"
-          >
-            <Star size={16} fill="currentColor" />
-          </motion.div>
+          <div className="absolute -bottom-4 -right-4 p-4 bg-gold text-white shadow-xl border-4 border-white dark:border-zinc-900 z-20 rounded-3xl hover:rotate-12 transition-transform">
+            <Sparkles size={24} />
+          </div>
         </div>
         
-        <div className="text-center space-y-1">
-          <h2 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">{userProfile?.name}</h2>
-          <p className="text-[10px] font-black text-primary uppercase tracking-[0.4em] italic shadow-orange-500/10">Master Rank • Tier 1</p>
+        <div className="text-center space-y-3">
+          <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{userProfile?.name}</h2>
+          <div className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/5 rounded-full border border-primary/10">
+            <GraduationCap size={16} className="text-primary" />
+            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Student at {userProfile?.school || 'The Academy'}</p>
+          </div>
         </div>
       </header>
 
-      {/* Hero Stats */}
-      <section className="grid grid-cols-2 gap-4">
-        <Card className="modern-card p-6 bg-primary/5 dark:bg-primary/10 border-none flex flex-col justify-between h-32 overflow-hidden relative">
-          <Award className="absolute -right-4 -top-4 w-20 h-20 text-primary/10 -rotate-12" />
-          <p className="text-[9px] font-black uppercase tracking-widest text-primary/60 relative z-10">Study Mastery</p>
-          <div className="text-2xl font-black text-slate-900 dark:text-white italic relative z-10">AP Scholar</div>
-        </Card>
-        <Card className="modern-card p-6 bg-slate-900 dark:bg-zinc-800 border-none flex flex-col justify-between h-32 overflow-hidden relative">
-          <Share2 className="absolute -right-4 -top-4 w-20 h-20 text-white/5 -rotate-12" />
-          <p className="text-[9px] font-black uppercase tracking-widest text-white/40 relative z-10">Current Streak</p>
-          <div className="text-2xl font-black text-white italic relative z-10">42 Days</div>
+      {/* Streak & Progression Card */}
+      <section className="space-y-6 px-2">
+        <Card className="modern-card p-10 bg-white dark:bg-card overflow-hidden relative border-none shadow-2xl shadow-primary/5">
+          <div className="flex items-center justify-between gap-8">
+            <div className="space-y-4 flex-1">
+               <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <Flame size={24} className={cn(streak > 0 && "animate-pulse")} />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-black uppercase text-muted-foreground tracking-widest leading-none">Holy Streak</p>
+                    <p className="text-3xl font-black text-slate-900 dark:text-white mt-1 italic">{streak} Days</p>
+                  </div>
+               </div>
+
+               <div className="space-y-2">
+                  <div className="flex justify-between items-end">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Level Up Progress</p>
+                    <p className="text-[10px] font-black text-primary uppercase">Lv. {level}</p>
+                  </div>
+                  <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${progressToNextLevel}%` }}
+                      className="h-full bg-gradient-to-r from-primary to-primary-soft rounded-full relative"
+                    >
+                      <div className="absolute top-0 right-0 w-2 h-full bg-white/30" />
+                    </motion.div>
+                  </div>
+                  <p className="text-[9px] font-bold text-center text-muted-foreground mt-1 uppercase tracking-widest">
+                    {streakPerLevel - (streak % streakPerLevel)} days until size increase!
+                  </p>
+               </div>
+            </div>
+
+            <motion.div 
+              animate={{ 
+                scale: 1 + (streak * 0.02),
+                y: [0, -10, 0]
+              }}
+              transition={{
+                y: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+              }}
+              className="w-24 h-24 flex items-center justify-center text-rose-500"
+            >
+               <Flame size={80} fill="currentColor" className="drop-shadow-[0_0_20px_rgba(244,63,94,0.3)]" />
+            </motion.div>
+          </div>
         </Card>
       </section>
 
-      {/* Settings Bento Grid */}
-      <div className="space-y-8">
+      {/* Settings Grid */}
+      <div className="space-y-10 px-2 pb-10">
         {settingsGroups.map((group, idx) => (
-          <section key={idx} className="space-y-3">
-             <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-2">{group.title}</h3>
-             <Card className="modern-card overflow-hidden bg-white dark:bg-card border-none">
+          <section key={idx} className="space-y-6">
+             <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-4">{group.title}</h3>
+             <div className="space-y-4">
                {group.items.map((item, i) => (
                  <button 
                    key={i} 
                    onClick={item.action}
-                   className={cn(
-                     "w-full flex items-center justify-between p-5 transition-all hover:bg-slate-50 dark:hover:bg-muted/50 group text-left",
-                     i !== group.items.length - 1 && "border-b border-border/50"
-                   )}
+                   className="w-full flex items-center justify-between p-6 transition-all hover:bg-slate-50 dark:hover:bg-zinc-800/30 group text-left modern-card"
                  >
-                   <div className="flex items-center gap-4">
-                      <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center transition-all group-hover:scale-110", item.bg, item.color)}>
-                        <item.icon size={22} strokeWidth={2.5} />
+                   <div className="flex items-center gap-6">
+                      <div className={cn("w-14 h-14 rounded-3xl flex items-center justify-center transition-all group-hover:scale-110", item.bg, item.color)}>
+                        <item.icon size={28} />
                       </div>
                       <div>
-                        <p className="text-sm font-black text-slate-900 dark:text-white italic tracking-tight">{item.label}</p>
-                        <p className="text-[10px] font-black text-muted-foreground uppercase opacity-60 leading-tight mt-0.5">{item.sub}</p>
+                        <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight">{item.label}</p>
+                        <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60 tracking-widest mt-1">{item.sub}</p>
                       </div>
                    </div>
-                   <ChevronRight size={18} className="text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                   <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                    <ChevronRight size={20} />
+                   </div>
                  </button>
                ))}
-             </Card>
+             </div>
           </section>
         ))}
+        
+        <Button 
+          variant="outline" 
+          onClick={handleLogout}
+          className="w-full h-20 rounded-[2rem] text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 font-black uppercase tracking-[0.2em] border-2 border-rose-100 dark:border-rose-900/40 shadow-xl transition-all flex items-center justify-center gap-3 active:scale-95"
+        >
+          <LogOut size={24} />
+          End Session
+        </Button>
       </div>
 
-      <Button 
-        variant="ghost" 
-        onClick={handleLogout}
-        className="w-full h-16 rounded-[2rem] text-red-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 font-black uppercase italic tracking-widest border-2 border-red-100 dark:border-red-900/20 shadow-sm transition-all"
-      >
-        <LogOut size={20} className="mr-3" />
-        Log out
-      </Button>
-
-      <footer className="text-center pt-6 space-y-4">
-         <div className="text-[9px] font-black uppercase text-muted-foreground opacity-40 tracking-[0.5em] italic">V1.0.8 • Silicon Ridge Build</div>
+      <footer className="text-center pt-8 space-y-6 pb-20">
+          <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
+          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version Fun.0.1</p>
       </footer>
     </div>
   );

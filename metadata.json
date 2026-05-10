@@ -1,6 +1,6 @@
 {
-  "name": "APUSHify Ridgewood",
-  "description": "An AI-powered AP US History study companion specifically for Ridgewood students, featuring note synthesis, practice quizzes, flashcards, and performance tracking across Units 1-9.",
+  "name": "APUSHify",
+  "description": "A refined AI-powered companion for AP US History. Features include intelligent note synthesis, practice assessments, and conceptual flashcards designed for collegiate-level study and Mastery of Units 1-9.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

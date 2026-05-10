@@ -12,7 +12,9 @@ import Progress from './components/Progress';
 import Profile from './components/Profile';
 import { Toaster } from './components/ui/sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { Brain } from 'lucide-react';
+import { Brain, ArrowRight } from 'lucide-react';
+import { Button } from './components/ui/button';
+import Logo from './components/Logo';
 
 export default function App() {
   const [user, loading] = useAuthState(auth);
@@ -92,6 +94,67 @@ export default function App() {
 
   if (!user) {
     return <Login />;
+  }
+
+  if (userProfile && !userProfile.school) {
+    return (
+      <div className="min-h-screen bg-off-white dark:bg-zinc-950 flex items-center justify-center p-8 selection:bg-primary/20">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-[2.5rem] p-10 shadow-2xl border-4 border-slate-50 dark:border-zinc-800 space-y-10 relative overflow-hidden"
+        >
+          <div className="absolute -top-10 -right-10 opacity-[0.03]">
+             <Logo size="xl" showText={false} />
+          </div>
+          <div className="flex flex-col items-center gap-6 text-center">
+             <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+                <Brain size={32} />
+             </div>
+             <div className="space-y-2">
+                <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">One More Thing!</h2>
+                <p className="text-sm font-bold text-muted-foreground italic px-4">"Where are you currently conquering history?"</p>
+             </div>
+          </div>
+
+          <div className="space-y-6">
+             <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-primary ml-4">My School</label>
+                <input 
+                   type="text" 
+                   placeholder="e.g., West High School"
+                   className="w-full h-14 px-6 rounded-2xl bg-slate-50 dark:bg-zinc-800 border-2 border-slate-100 dark:border-zinc-700 font-bold focus:outline-none focus:border-primary transition-all"
+                   onKeyDown={(e) => {
+                     if (e.key === 'Enter') {
+                       const value = (e.target as HTMLInputElement).value;
+                       if (value.trim()) {
+                         const userRef = doc(db, 'users', user.uid);
+                         setDoc(userRef, { school: value.trim() }, { merge: true }).then(() => {
+                           setUserProfile(prev => prev ? { ...prev, school: value.trim() } : null);
+                         });
+                       }
+                     }
+                   }}
+                />
+             </div>
+             <Button 
+                className="w-full h-14 rounded-2xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-[0_4px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none transition-all"
+                onClick={(e) => {
+                  const input = (e.currentTarget.parentElement?.querySelector('input') as HTMLInputElement);
+                  if (input.value.trim()) {
+                    const userRef = doc(db, 'users', user.uid);
+                    setDoc(userRef, { school: input.value.trim() }, { merge: true }).then(() => {
+                      setUserProfile(prev => prev ? { ...prev, school: input.value.trim() } : null);
+                    });
+                  }
+                }}
+             >
+                Enter the Arena <ArrowRight size={18} />
+             </Button>
+          </div>
+        </motion.div>
+      </div>
+    );
   }
 
   const renderTab = () => {

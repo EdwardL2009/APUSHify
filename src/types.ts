@@ -3,6 +3,8 @@ export interface UserProfile {
   name: string | null;
   email: string | null;
   photoURL?: string | null;
+  school?: string;
+  streak?: number;
   stats: {
     totalQuestions: number;
     correctQuestions: number;

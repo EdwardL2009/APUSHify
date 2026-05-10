@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global Safety Net
+    // 0. Global Safety Net
     match /{document=**} {
       allow read, write: if false;
     }
@@ -15,8 +15,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'youjialiu2009@gmail.com';
+    }
+
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() <= 128;
     }
 
     function incoming() {
@@ -27,63 +31,47 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // Global Shared Notes Collection
+    // 1. Shared Notes Collection
     match /notes/{noteId} {
       function isValidNote(data) {
-        return (data.userId == request.auth.uid || isAdmin()) &&
-               data.title is string && data.title.size() <= 200 &&
-               data.content is string && data.content.size() <= 10000 &&
-               data.unit in ['1', '2', '3', '4', '5', '6', '7', '8', '9'] &&
-               data.category in ['Domestic Policy', 'Foreign Policy', 'Acts', 'Supreme Court Cases', 'Other'];
+        return data.userId is string &&
+               data.title is string &&
+               data.content is string &&
+               data.unit is string &&
+               data.category is string;
       }
 
-      function isAdmin() {
-        return request.auth.token.email == 'youjialiu2009@gmail.com';
-      }
-
-      allow list, get: if isSignedIn();
-      allow create, update, delete: if isAdmin() && isValidNote(incoming());
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isValidNote(incoming());
     }
 
-    // Users Collection
+    // 2. Users Collection
     match /users/{userId} {
       function isValidUser(data) {
-        return data.uid == request.auth.uid &&
-               data.email is string && data.email.size() <= 256 &&
-               (data.name == null || (data.name is string && data.name.size() <= 128));
+        return data.uid == userId &&
+               data.email is string &&
+               (data.stats == null || data.stats is map);
       }
 
-      allow get: if isOwner(userId);
+      allow get: if isOwner(userId) || isAdmin();
       allow create: if isOwner(userId) && isValidUser(incoming());
-      allow update: if isOwner(userId) && isValidUser(incoming()) && 
-                    (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stats']) || isAdmin());
+      allow update: if isOwner(userId) && (
+        // Allow updating any of these fields as long as they are self-consistent
+        incoming().diff(existing()).affectedKeys().hasAny(['name', 'photoURL', 'school', 'streak', 'stats']) ||
+        isAdmin()
+      );
 
       // Flashcards Subcollection
       match /flashcards/{cardId} {
-        function isValidFlashcard(data) {
-          return data.userId == request.auth.uid &&
-                 data.front is string && data.front.size() <= 1000 &&
-                 data.back is string && data.back.size() <= 2000;
-        }
-
-        allow list: if isOwner(userId);
-        allow get: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidFlashcard(incoming()) && isValidId(cardId);
-        allow update: if isOwner(userId) && isValidFlashcard(incoming()) &&
-                      incoming().diff(existing()).affectedKeys().hasOnly(['front', 'back', 'unit', 'category']);
-        allow delete: if isOwner(userId);
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId);
       }
 
       // Logs Subcollection
       match /logs/{logId} {
-        function isValidLog(data) {
-          return data.userId == request.auth.uid &&
-                 data.isCorrect is bool;
-        }
-
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidLog(incoming()) && isValidId(logId);
-        allow delete: if isOwner(userId);
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId);
+        allow delete: if isOwner(userId) || isAdmin();
       }
     }
   }

@@ -5,10 +5,11 @@ import { Flashcard as FlashcardType, APUSH_UNITS } from '../types';
 import { aiService } from '../lib/ai-services';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Brain, RotateCw, Sparkles, Plus, Trash2, ChevronLeft, ChevronRight, Zap, Target } from 'lucide-react';
+import { Sparkles, RotateCw, Plus, ChevronLeft, ChevronRight, Target, Brain } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
+import Logo from './Logo';
 
 export default function Flashcards() {
   const [cards, setCards] = useState<FlashcardType[]>([]);
@@ -48,10 +49,10 @@ export default function Flashcards() {
           createdAt: serverTimestamp()
         });
       }
-      toast.success(`Generated ${newCards.length} cards!`);
+      toast.success(`Generated ${newCards.length} magic study cards!`);
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, 'flashcards');
-      toast.error("Failed to generate cards");
+      toast.error("Oops! Something went wrong while making cards.");
     } finally {
       setLoading(false);
     }
@@ -73,17 +74,26 @@ export default function Flashcards() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[60vh] space-y-6">
+      <div className="flex flex-col items-center justify-center h-[70vh] space-y-10">
         <motion.div 
-          animate={{ y: [0, -10, 0], scale: [1, 1.1, 1] }}
-          transition={{ duration: 1.5, repeat: Infinity }}
-          className="w-16 h-16 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary"
+          animate={{ scale: [1, 1.1, 1], rotate: [0, 10, -10, 0] }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="relative"
         >
-          <Brain size={32} />
+          <div className="w-24 h-24 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+            <Brain size={40} />
+          </div>
+          <motion.div 
+            animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 0.5] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="absolute -top-4 -right-4 text-gold"
+          >
+            <Sparkles size={32} />
+          </motion.div>
         </motion.div>
-        <div className="text-center space-y-2">
-           <h3 className="text-xl font-black italic uppercase tracking-tighter text-slate-900 dark:text-white">Filing Concepts</h3>
-           <p className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground animate-pulse">Building your custom deck...</p>
+        <div className="text-center space-y-4">
+           <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Making Magic...</h3>
+           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-primary/5 px-4 py-1.5 rounded-full">Architecting your fun study quest!</p>
         </div>
       </div>
     );
@@ -91,40 +101,43 @@ export default function Flashcards() {
 
   if (cards.length === 0) {
     return (
-      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <header className="space-y-1">
-          <h2 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter">Cards</h2>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.4em]">Concept Memorization</p>
+      <div className="space-y-12 py-8 animate-in fade-in slide-in-from-bottom-2 duration-700 px-2">
+        <header className="space-y-2 px-2">
+          <h2 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">Study Cards</h2>
+          <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Let's learn something new!</p>
         </header>
 
-        <Card className="modern-card p-8 bg-slate-900 dark:bg-zinc-800 text-white space-y-8 relative overflow-hidden group">
-          <div className="relative z-10 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-white text-[9px] font-black uppercase tracking-widest leading-none">
-              <Sparkles size={10} fill="currentColor" className="text-primary" /> Deck Configuration
+        <Card className="rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 p-12 bg-white dark:bg-card space-y-12 relative overflow-hidden shadow-2xl">
+          <div className="relative z-10 space-y-10">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
+                <Target size={24} />
+              </div>
+              <h4 className="text-sm font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">Pick Your Adventure</h4>
             </div>
             
-            <div className="space-y-3">
+            <div className="space-y-6">
               <button
                 onClick={() => setSelectedPeriod('all')}
                 className={cn(
-                  "w-full px-4 py-5 rounded-[2rem] text-[11px] font-black uppercase tracking-widest transition-all duration-300 border-2 text-center",
+                  "w-full px-8 py-8 rounded-[2rem] text-sm font-black uppercase tracking-[0.2em] transition-all duration-300 border-4",
                   selectedPeriod === 'all' 
-                    ? "bg-white text-slate-900 border-white shadow-lg scale-[1.01] italic" 
-                    : "bg-white/5 text-white/50 border-white/10 hover:border-white/30"
+                    ? "bg-primary border-primary text-white shadow-[0_6px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none" 
+                    : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-primary/20 active:scale-95"
                 )}
               >
-                Full Set
+                Comprehensive Quest
               </button>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-4 gap-4">
                 {APUSH_UNITS.slice(0, 8).map(unit => (
                   <button
                     key={unit.id}
                     onClick={() => setSelectedPeriod(unit.id)}
                     className={cn(
-                      "px-4 py-4 rounded-3xl text-[10px] font-black uppercase tracking-widest transition-all duration-300 border-2 text-center",
+                      "px-4 py-6 rounded-[1.5rem] text-xs font-black uppercase tracking-widest transition-all duration-300 border-4",
                       selectedPeriod === unit.id 
-                        ? "bg-white text-slate-900 border-white shadow-lg scale-[1.02] italic" 
-                        : "bg-white/5 text-white/50 border-white/10 hover:border-white/30"
+                        ? "bg-primary border-primary text-white shadow-[0_4px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none" 
+                        : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-primary/20 active:scale-95"
                     )}
                   >
                     U{unit.id}
@@ -134,15 +147,17 @@ export default function Flashcards() {
             </div>
           </div>
           
-          <div className="relative z-10 pt-4">
+          <div className="relative z-10 pt-8 border-t-2 border-slate-50 dark:border-zinc-800">
             <Button 
               onClick={generateCards} 
-              className="w-full h-16 rounded-[2rem] text-lg font-black uppercase italic tracking-tight bg-primary text-white hover:bg-primary/90 shadow-2xl transition-all"
+              className="w-full h-20 rounded-[2rem] text-lg font-black uppercase tracking-widest bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-4 shadow-[0_8px_0_#059669] active:translate-y-1 active:shadow-none"
             >
-              Build Deck <Plus className="ml-2" />
+              Generate Cards <Plus size={24} />
             </Button>
           </div>
-          <Brain className="absolute -bottom-12 -right-12 w-48 h-48 text-white/5 -rotate-12 group-hover:rotate-0 transition-transform duration-700" />
+           <div className="absolute -bottom-10 -right-10 opacity-5 grayscale pointer-events-none text-slate-900">
+            <Logo size="xl" showText={false} />
+          </div>
         </Card>
       </div>
     );
@@ -151,82 +166,85 @@ export default function Flashcards() {
   const currentCard = cards[currentIndex];
 
   return (
-    <div className="space-y-8 pb-12">
-      <header className="flex items-center justify-between border-b border-border/50 pb-6 px-1">
-        <div>
-          <h2 className="text-3xl font-black text-slate-900 dark:text-white uppercase italic tracking-tighter leading-none">{currentIndex + 1} of {cards.length}</h2>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.4em] mt-2">Personal Mastery Deck</p>
+    <div className="space-y-12 pb-12 py-8 px-2 animate-in fade-in duration-700">
+      <header className="flex items-center justify-between border-b-2 border-slate-100 dark:border-zinc-800 pb-8 px-2">
+        <div className="space-y-1">
+          <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none italic">{currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {cards.length}</h2>
+          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Study Quest Active</p>
         </div>
         <button 
            onClick={generateCards}
-           className="w-12 h-12 rounded-2xl bg-primary/5 hover:bg-primary/10 flex items-center justify-center text-primary transition-all group"
+           className="w-14 h-14 rounded-2xl bg-primary/5 hover:bg-primary/10 border-2 border-primary/10 flex items-center justify-center text-primary transition-all active:scale-90"
         >
-           <Sparkles size={24} className="group-hover:rotate-12 transition-transform" />
+           <Plus size={24} />
         </button>
       </header>
 
-      <div className="perspective-1000 h-[420px] relative px-1">
+      <div className="perspective-2000 h-[500px] relative px-2">
         <motion.div
           className="w-full h-full relative"
           initial={false}
           animate={{ rotateY: isFlipped ? 180 : 0 }}
-          transition={{ duration: 0.6, type: 'spring', stiffness: 200, damping: 25 }}
+          transition={{ duration: 0.8, type: 'spring', stiffness: 260, damping: 20 }}
           style={{ transformStyle: 'preserve-3d' }}
           onClick={() => setIsFlipped(!isFlipped)}
         >
           {/* Front */}
-          <Card className="absolute inset-0 rounded-[3rem] border-none shadow-soft-xl bg-white dark:bg-card backface-hidden cursor-pointer overflow-hidden">
-            <div className="h-full flex flex-col items-center justify-center p-10 text-center space-y-8">
-              <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary/5 text-primary text-[10px] font-black uppercase tracking-widest italic">
-                <Target size={12} /> Unit {currentCard.unit} • {currentCard.category}
+          <Card className="absolute inset-0 rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 shadow-2xl bg-white dark:bg-card backface-hidden cursor-pointer overflow-hidden p-2 group">
+            <div className="h-full rounded-[2rem] border-2 border-dashed border-slate-200 dark:border-zinc-800 flex flex-col items-center justify-center p-12 text-center space-y-12">
+              <div className="flex items-center gap-4">
+                <span className="text-[10px] font-black uppercase tracking-widest text-primary border-2 border-primary/20 px-4 py-1.5 rounded-full bg-primary/5 shadow-inner">
+                  Unit {currentCard.unit}
+                </span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                  {currentCard.category}
+                </span>
               </div>
-              <h3 className="text-3xl font-black text-slate-900 dark:text-f8fafc leading-tight italic tracking-tight">
+              <h3 className="text-4xl font-black text-slate-800 dark:text-white leading-[1.1] tracking-tight italic">
                 {currentCard.front}
               </h3>
-              <div className="flex items-center text-slate-300 dark:text-zinc-700 text-[10px] font-black uppercase tracking-[0.3em] absolute bottom-10">
-                <RotateCw size={14} className="mr-2" />
-                Tap to Flip
+              <div className="flex items-center text-primary text-[10px] font-black uppercase tracking-widest bg-primary/5 px-6 py-3 rounded-full absolute bottom-12 group-hover:scale-110 transition-transform shadow-inner">
+                <RotateCw size={14} className="mr-3 animate-spin-slow" />
+                Flip for Magic
               </div>
-            </div>
-            <div className="absolute top-0 right-0 p-10 opacity-5">
-               <Zap size={100} className="text-primary" />
             </div>
           </Card>
 
           {/* Back */}
           <Card 
-            className="absolute inset-0 rounded-[3rem] border-none shadow-soft-xl bg-slate-900 backface-hidden cursor-pointer overflow-hidden p-1"
+            className="absolute inset-0 rounded-[2.5rem] border-4 border-primary/20 shadow-2xl bg-gradient-to-br from-primary to-primary-soft backface-hidden cursor-pointer overflow-hidden p-2"
             style={{ transform: 'rotateY(180deg)' }}
           >
-            <div className="h-full flex flex-col items-center justify-center p-10 text-center space-y-6 bg-slate-900 rounded-[2.8rem]">
-              <div className="text-[10px] font-black text-primary uppercase tracking-[0.5em] italic">The Insight</div>
-              <p className="text-xl font-medium text-white leading-relaxed italic">
-                {currentCard.back}
+            <div className="h-full rounded-[2rem] bg-white/10 backdrop-blur-md border border-white/20 flex flex-col items-center justify-center p-12 text-center space-y-10 relative overflow-hidden">
+              <div className="absolute inset-0 pointer-events-none">
+                 <Logo size="xl" showText={false} className="opacity-5 absolute -top-10 -left-10 rotate-12" />
+                 <Sparkles size={100} className="opacity-10 absolute -bottom-10 -right-10 -rotate-12 text-white" />
+              </div>
+              <div className="text-[11px] font-black text-white uppercase tracking-[0.3em] bg-white/20 px-4 py-1.5 rounded-full inline-block">The Big Idea</div>
+              <p className="text-[22px] font-black text-white leading-relaxed italic tracking-tight drop-shadow-sm">
+                "{currentCard.back}"
               </p>
-              <div className="flex items-center gap-4 pt-4">
-                 <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
-                 <div className="w-1.5 h-1.5 rounded-full bg-white/40" />
-                 <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
+              <div className="pt-6 relative z-10">
+                 <Logo size="sm" showText={false} theme="dark" className="opacity-40" />
               </div>
             </div>
-             <Brain size={120} className="absolute -bottom-10 -left-10 text-white/5 rotate-12" />
           </Card>
         </motion.div>
       </div>
 
-      <div className="flex items-center justify-between px-2 pt-4">
+      <div className="flex items-center justify-between px-4 pt-6">
         <Button 
           variant="outline" 
           onClick={prevCard}
-          className="rounded-2xl h-14 w-14 p-0 border-border/50 text-muted-foreground hover:text-primary hover:border-primary hover:bg-primary/5 transition-all"
+          className="rounded-2xl h-16 w-16 p-0 border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-300 hover:text-primary hover:border-primary/20 transition-all shadow-lg active:scale-90"
         >
-          <ChevronLeft size={24} />
+          <ChevronLeft size={28} />
         </Button>
         
-        <div className="flex-1 px-8">
-           <div className="h-1.5 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+        <div className="flex-1 px-10">
+           <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner ring-1 ring-slate-200 dark:ring-zinc-700">
               <motion.div 
-                className="h-full bg-primary"
+                className="h-full bg-primary rounded-full shadow-[0_0_15px_rgba(var(--color-primary),0.5)]"
                 initial={{ width: 0 }}
                 animate={{ width: `${((currentIndex + 1) / cards.length) * 100}%` }}
               />
@@ -236,9 +254,9 @@ export default function Flashcards() {
         <Button 
           variant="outline" 
           onClick={nextCard}
-          className="rounded-2xl h-14 w-14 p-0 border-border/50 text-muted-foreground hover:text-primary hover:border-primary hover:bg-primary/5 transition-all"
+          className="rounded-2xl h-16 w-16 p-0 border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-300 hover:text-primary hover:border-primary/20 transition-all shadow-lg active:scale-90"
         >
-          <ChevronRight size={24} />
+          <ChevronRight size={28} />
         </Button>
       </div>
     </div>
