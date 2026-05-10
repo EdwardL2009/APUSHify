@@ -9,6 +9,7 @@ import {
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
+import { Capacitor } from '@capacitor/core';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export { firebaseConfig };
@@ -21,27 +22,58 @@ export const googleProvider = new GoogleAuthProvider();
 // Detect if running in Capacitor/Native environment
 const isNative = () => {
   if (typeof window === 'undefined') return false;
-  return !!(window as any).Capacitor;
+  return Capacitor.isNativePlatform();
 };
 
 // Initialize GoogleAuth for Capacitor if native
 if (isNative()) {
-  GoogleAuth.initialize();
+  console.log('Detected native environment, checking for GoogleAuth initialization');
+  try {
+    GoogleAuth.initialize({
+      // For native, it usually picks up from capacitor.config.ts, 
+      // but explicitly passing the serverClientId here as clientId 
+      // helps Firebase verify the ID token.
+      clientId: '887108495033-mh4sbmeah6h1bgvmsqetvafdduvp60o3.apps.googleusercontent.com',
+      scopes: ['profile', 'email'],
+      grantOfflineAccess: true,
+    });
+  } catch (e) {
+    console.warn('GoogleAuth.initialize warning:', e);
+  }
 }
 
 export const signInWithGoogle = async () => {
   try {
     if (isNative()) {
       console.log('Native environment detected, using @codetrix-studio/capacitor-google-auth');
-      const user = await GoogleAuth.signIn();
-      const credential = GoogleAuthProvider.credential(user.authentication.idToken);
-      return await signInWithCredential(auth, credential);
+      const gUser = await GoogleAuth.signIn();
+      console.log('Google Auth Native Sign-in successful:', gUser.email);
+      
+      if (!gUser.authentication.idToken) {
+        console.error('CRITICAL: No ID Token received from Google Auth Native SDK');
+        throw new Error('Google Sign-in succeeded but no ID Token was provided. This usually happens when the Web Client ID is incorrect or not linked to this app in Firebase.');
+      }
+
+      console.log('Creating Firebase credential from ID Token:', gUser.authentication.idToken.substring(0, 10) + '...');
+      const credential = GoogleAuthProvider.credential(gUser.authentication.idToken);
+      
+      console.log('Signing in with Firebase credential...');
+      const result = await signInWithCredential(auth, credential);
+      console.log('Firebase Native Sign-in successful:', result.user.email);
+      return result;
     } else {
       console.log('Standard web environment detected, attempting signInWithPopup');
-      return await signInWithPopup(auth, googleProvider);
+      const result = await signInWithPopup(auth, googleProvider);
+      console.log('Web Sign-in successful:', result.user.email);
+      return result;
     }
   } catch (error: any) {
-    console.error('Login Error:', error);
+    console.error('Login Error details:', error);
+    // Log the full error object if possible
+    try {
+      console.log('Error stringified:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
+    } catch (e) {}
+    
     // Fallback logic for web environments
     if (!isNative()) {
       if (error.code === 'auth/popup-blocked' || error.code === 'auth/popup-closed-by-user') {

@@ -8,11 +8,16 @@ import Logo from './Logo';
 export default function Auth() {
   const handleLogin = async () => {
     try {
+      console.log('Initiating Google Login...');
       await signInWithGoogle();
+      console.log('signInWithGoogle completed successfully');
+      toast.success("Identity verified! Entering the archives...");
     } catch (error: any) {
-      if (error.code !== 'auth/popup-closed-by-user') {
-        toast.error("Login failed. Please try again.");
-      }
+      console.error('handleLogin caught error:', error);
+      const errorMessage = error.message || error.toString();
+      toast.error("Login failed", { 
+        description: errorMessage.length > 100 ? errorMessage.substring(0, 100) + '...' : errorMessage
+      });
     }
   };
 

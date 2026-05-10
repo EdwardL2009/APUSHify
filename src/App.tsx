@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { getRedirectResult } from 'firebase/auth';
 import { UserProfile } from './types';
+import { persistence } from './lib/persistence';
 import Login from './components/Auth';
 import Navigation from './components/Navigation';
 import Home from './components/Home';
@@ -20,6 +21,15 @@ import Logo from './components/Logo';
 
 export default function App() {
   const [user, loading] = useAuthState(auth);
+  
+  useEffect(() => {
+    console.log('Auth State Change:', {
+      userEmail: user?.email,
+      loading,
+      uid: user?.uid
+    });
+  }, [user, loading]);
+
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState('home');
   const [isDark] = useState(() => {
@@ -37,6 +47,25 @@ export default function App() {
       document.documentElement.classList.remove('dark');
     }
   }, [isDark]);
+
+  useEffect(() => {
+    const handleError = (event: ErrorEvent) => {
+      console.error('GLOBAL ERROR:', {
+        message: event.message,
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+        error: event.error
+      });
+      // If it's a generic script error, log a specific warning
+      if (event.message === 'Script error.') {
+        console.warn('Generic "Script error." detected. This usually indicates a CORS issue with an external script or a failure in the native bridge.');
+      }
+    };
+
+    window.addEventListener('error', handleError);
+    return () => window.removeEventListener('error', handleError);
+  }, []);
 
   useEffect(() => {
     // Check for redirect result on mount
@@ -57,37 +86,49 @@ export default function App() {
 
   useEffect(() => {
     if (user) {
-      const fetchProfile = async () => {
-        const userRef = doc(db, 'users', user.uid);
-        try {
-          const userSnap = await getDoc(userRef);
-          if (userSnap.exists()) {
-            setUserProfile(userSnap.data() as UserProfile);
-          } else {
-            const newProfile: UserProfile = {
-              uid: user.uid,
-              name: user.displayName,
-              email: user.email,
-              photoURL: user.photoURL,
-              stats: {
-                totalQuestions: 0,
-                correctQuestions: 0,
-                unitsProgress: {},
-                categoriesProgress: {},
-              }
-            };
-            try {
-              await setDoc(userRef, newProfile);
-              setUserProfile(newProfile);
-            } catch (error) {
-              handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
-            }
-          }
-        } catch (error) {
-          handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+      // 1. First, try to load from local persistence for immediate availability
+      const loadLocal = async () => {
+        const cached = await persistence.get<UserProfile>(`profile_${user.uid}`);
+        if (cached) {
+          console.log('Loaded profile from local persistence');
+          setUserProfile(cached);
         }
       };
-      fetchProfile();
+      loadLocal();
+
+      // 2. Set up Firestore snapshot listener for real-time updates and persistence sync
+      const userRef = doc(db, 'users', user.uid);
+      const unsubscribe = onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const profileData = docSnap.data() as UserProfile;
+          console.log('Syncing profile from Cloud to state and local persistence');
+          setUserProfile(profileData);
+          persistence.set(`profile_${user.uid}`, profileData);
+        } else if (!userProfile) {
+          // Profile doesn't exist yet, create it
+          const newProfile: UserProfile = {
+            uid: user.uid,
+            name: user.displayName,
+            email: user.email,
+            photoURL: user.photoURL,
+            stats: {
+              totalQuestions: 0,
+              correctQuestions: 0,
+              unitsProgress: {},
+              categoriesProgress: {},
+            }
+          };
+          setDoc(userRef, newProfile).catch(error => {
+            handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+          });
+        }
+      }, (error) => {
+        handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+      });
+
+      return () => unsubscribe();
+    } else {
+      setUserProfile(null);
     }
   }, [user]);
 

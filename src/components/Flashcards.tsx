@@ -3,6 +3,7 @@ import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, onSnapshot, addDoc, serverTimestamp, getDocs, where } from 'firebase/firestore';
 import { Flashcard as FlashcardType, APUSH_UNITS } from '../types';
 import { aiService } from '../lib/ai-services';
+import { persistence } from '../lib/persistence';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Sparkles, RotateCw, Plus, ChevronLeft, ChevronRight, Target, Brain } from 'lucide-react';
@@ -20,9 +21,22 @@ export default function Flashcards() {
 
   useEffect(() => {
     if (!auth.currentUser) return;
-    const q = query(collection(db, 'users', auth.currentUser.uid, 'flashcards'));
+    const uid = auth.currentUser.uid;
+
+    // Load flashcards from local persistence first
+    const loadLocal = async () => {
+      const cached = await persistence.get<FlashcardType[]>(`flashcards_${uid}`);
+      if (cached) {
+        setCards(cached);
+      }
+    };
+    loadLocal();
+
+    const q = query(collection(db, 'users', uid, 'flashcards'));
     return onSnapshot(q, (snapshot) => {
-      setCards(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FlashcardType)));
+      const cardsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as FlashcardType));
+      setCards(cardsData);
+      persistence.set(`flashcards_${uid}`, cardsData);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, `users/${auth.currentUser?.uid}/flashcards`);
     });

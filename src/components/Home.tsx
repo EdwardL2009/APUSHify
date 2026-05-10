@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, orderBy, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
 import { Note, UserProfile, APUSH_UNITS } from '../types';
+import { persistence } from '../lib/persistence';
 import { motion, AnimatePresence } from 'motion/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,13 +23,24 @@ export default function Home({
   const [isAdmin] = useState(auth.currentUser?.email === 'youjialiu2009@gmail.com');
 
   useEffect(() => {
+    // Load notes from local persistence first
+    const loadLocal = async () => {
+      const cached = await persistence.get<Note[]>('global_notes');
+      if (cached) {
+        setNotes(cached);
+      }
+    };
+    loadLocal();
+
     const q = query(
       collection(db, 'notes'),
       orderBy('createdAt', 'desc'),
       limit(20)
     );
     return onSnapshot(q, (snapshot) => {
-      setNotes(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note)));
+      const notesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note));
+      setNotes(notesData);
+      persistence.set('global_notes', notesData);
     }, (error) => {
       handleFirestoreError(error, OperationType.LIST, 'notes');
     });
