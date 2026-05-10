@@ -35,7 +35,7 @@ export default function Navigation({ activeTab, setActiveTab }: NavigationProps)
               {isActive && (
                 <motion.div 
                   layoutId="nav-pill"
-                  className="absolute inset-x-0 inset-y-[-4px] bg-primary/10 rounded-2xl"
+                  className="absolute inset-x-[-16px] inset-y-[-4px] bg-primary/10 rounded-2xl"
                   transition={{ type: 'spring', stiffness: 500, damping: 30 }}
                 />
               )}

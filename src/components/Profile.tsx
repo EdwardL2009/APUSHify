@@ -6,13 +6,15 @@ import { Card } from '@/components/ui/card';
 import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles, Camera, Brain } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import Logo from './Logo';
 
 export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+  const [isSchoolModalOpen, setIsSchoolModalOpen] = useState(false);
+  const [tempSchool, setTempSchool] = useState(userProfile?.school || '');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streak = userProfile?.streak || 0;
   
@@ -39,12 +41,12 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
   };
 
   const handleSchoolChange = async () => {
-    const newSchool = prompt("Please confirm your current school:", userProfile?.school || "");
-    if (newSchool !== null && newSchool.trim() !== "" && userProfile) {
+    if (tempSchool.trim() !== "" && userProfile) {
       try {
         const userRef = doc(db, 'users', userProfile.uid);
-        await updateDoc(userRef, { school: newSchool.trim() });
+        await updateDoc(userRef, { school: tempSchool.trim() });
         toast.success("School updated successfully!");
+        setIsSchoolModalOpen(false);
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `users/${userProfile.uid}`);
       }
@@ -79,7 +81,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
     {
       title: "App Settings",
       items: [
-        { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: handleSchoolChange, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
+        { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: () => { setTempSchool(userProfile?.school || ''); setIsSchoolModalOpen(true); }, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
         { icon: darkMode ? Sun : Moon, label: "Appearance", sub: darkMode ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
         { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
       ]
@@ -233,8 +235,63 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
 
       <footer className="text-center pt-8 space-y-6 pb-20 relative z-10">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.3</p>
+          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.4</p>
       </footer>
+
+      <AnimatePresence>
+        {isSchoolModalOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsSchoolModalOpen(false)}
+              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-[2.5rem] p-10 shadow-2xl relative z-10 space-y-8 border-4 border-slate-100 dark:border-zinc-800"
+            >
+              <div className="space-y-2 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 mx-auto mb-4">
+                  <GraduationCap size={32} />
+                </div>
+                <h3 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Confirm School</h3>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest bg-emerald-500/5 px-4 py-1.5 rounded-full inline-block">Update your institution</p>
+              </div>
+
+              <div className="space-y-4">
+                <input 
+                  type="text" 
+                  value={tempSchool}
+                  onChange={(e) => setTempSchool(e.target.value)}
+                  placeholder="Enter school name..."
+                  className="w-full h-16 px-6 rounded-2xl bg-slate-50 dark:bg-zinc-800 border-none ring-2 ring-slate-100 dark:ring-zinc-700 focus:ring-4 focus:ring-primary/20 transition-all font-bold text-slate-700 dark:text-slate-200"
+                  autoFocus
+                />
+                
+                <div className="flex gap-3 pt-4">
+                  <Button 
+                    variant="ghost" 
+                    onClick={() => setIsSchoolModalOpen(false)}
+                    className="flex-1 h-16 rounded-2xl font-black uppercase tracking-widest text-slate-400"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={handleSchoolChange}
+                    className="flex-1 h-16 rounded-2xl font-black uppercase tracking-widest bg-emerald-500 text-white hover:bg-emerald-600 shadow-[0_6px_0_#059669] active:translate-y-1 active:shadow-none transition-all"
+                  >
+                    Confirm
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

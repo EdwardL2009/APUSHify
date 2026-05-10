@@ -186,7 +186,7 @@ export default function Home({
           </div>
           <div className="space-y-2">
             <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Drills</h3>
-            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Level Up Fast</p>
+            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-slate-100 dark:bg-zinc-800 px-3 py-1 rounded-full">The Forge: Speed Run ⚡</p>
           </div>
         </motion.button>
 
@@ -197,7 +197,7 @@ export default function Home({
           className="relative group rounded-[2.5rem] p-10 text-center border-4 border-slate-100 dark:border-zinc-800 bg-white dark:bg-card transition-all hover:border-primary/20 flex flex-col items-center justify-center h-56 shadow-xl"
         >
           <div className="w-20 h-20 rounded-3xl bg-amber-500/10 flex items-center justify-center text-amber-500 mb-6 transition-transform group-hover:scale-110 shadow-inner">
-            <BookOpen size={36} />
+            <Sparkles size={36} />
           </div>
           <div className="space-y-2">
             <h3 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Cards</h3>
@@ -232,8 +232,7 @@ export default function Home({
               )}
             >
               <div className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-5 transition-opacity" />
-              <span className="text-[10px] font-black uppercase tracking-widest opacity-40 mb-1 leading-none">P</span>
-              <span className="text-3xl font-black italic underline decoration-gold/50 underline-offset-4">{unit.id}</span>
+              <span className="text-3xl font-black text-slate-800 dark:text-slate-100">{unit.id}</span>
             </motion.button>
           ))}
         </div>
