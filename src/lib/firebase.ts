@@ -24,10 +24,10 @@ const isNative = () => {
 export const signInWithGoogle = async () => {
   try {
     if (isNative()) {
-      console.log('Native environment detected, using redirect flow');
+      console.log('Native environment detected (Capacitor/Cordova). Using signInWithRedirect to avoid popup bridge issues.');
       await signInWithRedirect(auth, googleProvider);
     } else {
-      console.log('Web environment detected, attempting popup flow');
+      console.log('Standard web environment detected. Attempting signInWithPopup.');
       await signInWithPopup(auth, googleProvider);
     }
   } catch (error: any) {
