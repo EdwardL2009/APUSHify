@@ -58,7 +58,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
   return (
     <div className="space-y-12 py-8 px-2">
       <header className="space-y-2 px-2">
-        <h1 className="text-5xl font-black text-black dark:text-white tracking-tighter leading-none italic">My Growth</h1>
+        <h1 className="text-5xl font-black text-foreground tracking-tighter leading-none italic">My Growth</h1>
         <p className="text-[11px] text-primary font-black uppercase tracking-widest bg-primary/10 px-4 py-1 rounded-full w-fit">Analyzing your academic progress</p>
       </header>
 
@@ -74,7 +74,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           </div>
           <div className="relative z-10 space-y-1 w-full text-center">
             <div className="text-4xl sm:text-5xl font-black italic tracking-tighter text-white leading-none">{stats?.totalQuestions || 0}</div>
-            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-white/60">Questions Done</div>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-white/90">Questions Done</div>
           </div>
           <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:scale-110 group-hover:rotate-12 transition-transform">
              <Rocket size={100} />
@@ -95,7 +95,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           </div>
           <div className="space-y-1 relative z-10 w-full text-center">
             <div className="text-4xl sm:text-5xl font-black italic tracking-tighter text-emerald-600 leading-none">{Math.round(recommendations.totalAccuracy)}%</div>
-            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Accuracy Score</div>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-muted-foreground">Accuracy Score</div>
           </div>
         </motion.div>
       </section>
@@ -116,9 +116,9 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           </div>
           <h3 className="text-xs font-black uppercase tracking-widest text-gold-foreground bg-gold px-4 py-1.5 rounded-full">Strategic Insight</h3>
         </div>
-        <p className="text-lg text-black dark:text-slate-200 leading-relaxed font-bold italic relative z-10">
+        <p className="text-lg text-foreground leading-relaxed font-bold italic relative z-10">
           "Doing great! To improve more efficiently, try focusing on <span className="text-primary underline decoration-primary/30 decoration-4 underline-offset-8">{recommendations.weakestCategory?.name || 'various categories'}</span>. 
-          Refreshing your knowledge on <span className="text-primary">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you maintain your daily momentum!"
+          Refreshing your knowledge on <span className="text-foreground border-b-2 border-primary/30">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you maintain your daily momentum!"
         </p>
       </motion.div>
 
@@ -126,9 +126,9 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       <section className="space-y-8 px-2">
         <div className="flex items-center gap-3">
           <div className="w-2 h-8 bg-primary rounded-full" />
-          <h3 className="text-lg font-black tracking-tight text-primary dark:text-white">Mastery by Period</h3>
+          <h3 className="text-lg font-black tracking-tight text-foreground">Mastery by Period</h3>
         </div>
-        <div className="grid grid-cols-2 gap-6">
+        <div className="grid grid-cols-3 gap-3 sm:gap-4">
           {unitData.map((unit, idx) => (
              <motion.div
                key={unit.id}
@@ -136,23 +136,23 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                animate={{ opacity: 1, y: 0 }}
                transition={{ delay: 0.3 + (idx * 0.05) }}
              >
-               <Card className="rounded-[2rem] border-4 border-border dark:border-border/50 p-10 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
-                 <div className="flex flex-col items-center gap-6">
-                   <div className="relative w-28 h-28 flex items-center justify-center">
+               <Card className="rounded-[1.25rem] border-2 border-border dark:border-border/50 p-3 sm:p-4 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
+                 <div className="flex flex-col items-center gap-3">
+                   <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center">
                      <ResponsiveContainer width="100%" height="100%">
                        <PieChart>
                          <Pie
                            data={unit.chartData}
                            cx="50%"
                            cy="50%"
-                           innerRadius={40}
-                           outerRadius={50}
+                           innerRadius={20}
+                           outerRadius={26}
                            paddingAngle={0}
                            dataKey="value"
                            startAngle={90}
                            endAngle={-270}
                            stroke="none"
-                           cornerRadius={8}
+                           cornerRadius={3}
                          >
                            <Cell fill={unit.percentage > 0 ? "var(--color-primary)" : "var(--color-secondary)"} />
                            <Cell fill="var(--color-muted)" />
@@ -160,12 +160,12 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                        </PieChart>
                      </ResponsiveContainer>
                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-lg font-black text-black dark:text-white italic leading-none">{Math.round(unit.percentage)}%</span>
+                        <span className="text-[10px] sm:text-xs font-black text-foreground italic leading-none">{Math.round(unit.percentage)}%</span>
                      </div>
                    </div>
-                   <div className="text-center space-y-2">
-                      <p className="text-[10px] font-black text-primary uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Period {unit.id}</p>
-                      <p className="text-xs font-bold text-slate-500 dark:text-slate-400 line-clamp-1 italic tracking-tight">{unit.title}</p>
+                   <div className="text-center space-y-1 w-full flex flex-col items-center">
+                      <p className="text-[7px] sm:text-[8px] font-black text-primary uppercase tracking-widest bg-primary/10 px-2.5 py-0.5 rounded-full block mx-auto whitespace-nowrap">Period {unit.id}</p>
+                      <p className="text-[9px] font-bold text-foreground/70 dark:text-slate-400 truncate italic tracking-tight w-full px-1">{unit.title}</p>
                    </div>
                  </div>
                </Card>
@@ -178,24 +178,24 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       <section className="space-y-8 px-2 pb-10">
         <div className="flex items-center gap-3">
           <div className="w-2 h-8 bg-emerald-500 rounded-full" />
-          <h3 className="text-lg font-black tracking-tight text-primary dark:text-white">Skill Breakdown</h3>
+          <h3 className="text-lg font-black tracking-tight text-foreground">Skill Breakdown</h3>
         </div>
-        <Card className="rounded-[2.5rem] border-4 border-border dark:border-border/50 p-12 bg-white dark:bg-card space-y-12 shadow-2xl">
+        <Card className="rounded-[2.5rem] border-4 border-border dark:border-border/50 p-8 sm:p-10 bg-white dark:bg-card space-y-8 shadow-2xl">
           {categoryData.map((cat, i) => (
-            <div key={i} className="space-y-5">
-              <div className="flex justify-between items-end px-2">
-                <div className="space-y-2">
-                   <p className="text-lg font-black text-black dark:text-white tracking-tight leading-none">
+            <div key={i} className="space-y-4">
+              <div className="flex justify-between items-end px-1">
+                <div className="space-y-1">
+                   <p className="text-base font-black text-foreground tracking-tight leading-none">
                      {cat.name}
                    </p>
-                   <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60 leading-none">{cat.total} points tracked</p>
+                   <p className="text-[9px] font-bold text-muted-foreground uppercase leading-none">{cat.total} points tracked</p>
                 </div>
                 <div className="flex items-baseline gap-1">
-                   <span className="text-2xl font-black italic text-primary leading-none">{Math.round(cat.percentage)}</span>
-                   <span className="text-xs font-black text-primary/40 uppercase">%</span>
+                   <span className="text-xl font-black italic text-foreground leading-none">{Math.round(cat.percentage)}</span>
+                   <span className="text-[10px] font-black text-primary/60 uppercase">%</span>
                 </div>
               </div>
-              <div className="h-6 w-full bg-muted dark:bg-muted/50 rounded-full overflow-hidden p-1 shadow-inner relative">
+              <div className="h-4 w-full bg-muted dark:bg-muted/50 rounded-full overflow-hidden p-0.5 shadow-inner relative">
                 <motion.div 
                    initial={{ width: 0 }}
                    animate={{ width: `${cat.percentage}%` }}

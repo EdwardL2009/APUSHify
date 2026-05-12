@@ -51,7 +51,8 @@ export const aiService = {
       }
     });
 
-    return JSON.parse(result.text || "{}");
+    const parsed = JSON.parse(result.text || "{}");
+    return parsed;
   },
 
   async generateQuestions(noteContent: string, count: number = 3): Promise<Question[]> {

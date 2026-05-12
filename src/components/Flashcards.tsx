@@ -48,12 +48,20 @@ export default function Flashcards() {
     try {
       const notesRef = collection(db, 'notes');
       const q = selectedPeriod === 'all'
-        ? notesRef
-        : query(notesRef, where('unit', '==', selectedPeriod));
-      const snapshot = await getDocs(q);
-      const noteContent = snapshot.docs.map(d => d.data().content).join("\n\n");
+        ? query(notesRef, limit(20))
+        : query(notesRef, where('unit', '==', selectedPeriod), limit(20));
       
-      const newCards = await aiService.generateFlashcards(noteContent || "APUSH Key Concepts Regions and Eras");
+      const snapshot = await getDocs(q);
+      
+      if (snapshot.empty) {
+        toast.error(`No collective intelligence found for Unit ${selectedPeriod}. Provide some data first!`);
+        setLoading(false);
+        return;
+      }
+
+      const noteContent = snapshot.docs.map(d => d.data().content).join("\n\n---\n\n");
+      
+      const newCards = await aiService.generateFlashcards(noteContent);
       
       const flashcardsPath = `users/${auth.currentUser.uid}/flashcards`;
       for (const card of newCards) {
@@ -63,10 +71,10 @@ export default function Flashcards() {
           createdAt: serverTimestamp()
         });
       }
-      toast.success(`Generated ${newCards.length} practice cards.`);
+      toast.success(`Synthesized ${newCards.length} practice cards from collective intelligence.`);
     } catch (e) {
       handleFirestoreError(e, OperationType.CREATE, 'flashcards');
-      toast.error("Oops! Something went wrong while making cards.");
+      toast.error("Synthesis failed. Check connectivity.");
     } finally {
       setLoading(false);
     }
@@ -161,7 +169,7 @@ export default function Flashcards() {
             </div>
           </div>
           
-          <div className="relative z-10 pt-1 border-t-2 border-border dark:border-border/50 flex justify-center">
+          <div className="relative z-10 pt-1 border-t-2 border-border dark:border-border/50 flex flex-col gap-4">
             <Button 
               onClick={generateCards} 
               className="w-full h-14 sm:h-16 rounded-2xl text-[10px] sm:text-xs font-black uppercase tracking-normal bg-primary text-white hover:bg-primary-soft transition-all flex items-center justify-center gap-2 px-4 shadow-[0_5px_0_#7a222c] active:translate-y-1 active:shadow-none overflow-hidden"
@@ -169,6 +177,7 @@ export default function Flashcards() {
               Generate Cards <Plus size={18} />
             </Button>
           </div>
+
            <div className="absolute -bottom-10 -right-10 opacity-5 grayscale pointer-events-none text-slate-900">
             <Logo size="xl" showText={false} />
           </div>

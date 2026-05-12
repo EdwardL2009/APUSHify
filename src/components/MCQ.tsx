@@ -5,7 +5,7 @@ import { Question, APUSH_UNITS } from '../types';
 import { aiService } from '../lib/ai-services';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket, FileText } from 'lucide-react';
+import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -26,16 +26,18 @@ export default function MCQ() {
     if (!auth.currentUser) return;
     setLoading(true);
     try {
-      const path = 'notes';
-      let noteContent = "General AP US History curriculum units 1-9";
       const q = selectedPeriod === 'all' 
-        ? collection(db, path)
-        : query(collection(db, path), where('unit', '==', selectedPeriod));
+        ? query(collection(db, 'notes'), limit(20))
+        : query(collection(db, 'notes'), where('unit', '==', selectedPeriod), limit(20));
       
       const snapshot = await getDocs(q);
-      if (!snapshot.empty) {
-        noteContent = snapshot.docs.map(d => d.data().content).join("\n\n");
+      if (snapshot.empty) {
+        toast.error(`No collective intelligence found for Unit ${selectedPeriod}. Feed the database first!`);
+        setLoading(false);
+        return;
       }
+
+      const noteContent = snapshot.docs.map(d => d.data().content).join("\n\n---\n\n");
       
       const genQuestions = await aiService.generateQuestions(noteContent, 5);
       setQuestions(genQuestions);
@@ -43,6 +45,7 @@ export default function MCQ() {
       setScore(0);
       setSelectedOption(null);
       setIsAnswered(false);
+      toast.success(`Synthesized ${genQuestions.length} practice drills from collective intelligence.`);
     } catch (e) {
       handleFirestoreError(e, OperationType.GET, 'notes');
       toast.error("Oops! We couldn't get the quiz ready.");
@@ -197,7 +200,7 @@ export default function MCQ() {
             </div>
           </div>
           
-          <div className="relative z-10 pt-1 border-t-2 border-border dark:border-border/50">
+          <div className="relative z-10 pt-1 border-t-2 border-border dark:border-border/50 flex flex-col gap-4">
             <Button 
               onClick={generateQuiz} 
               className="w-full h-14 sm:h-16 rounded-2xl text-[10px] sm:text-xs font-black uppercase tracking-normal bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 px-4 shadow-[0_5px_0_#059669] active:translate-y-1 active:shadow-none overflow-hidden"
@@ -224,8 +227,10 @@ export default function MCQ() {
           <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">Question {currentIndex + 1}</h2>
           <p className="text-[10px] text-primary font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
         </div>
-        <div className="text-right pb-1">
-           <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
+        <div className="flex items-center gap-2">
+           <div className="text-right pb-1">
+              <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
+           </div>
         </div>
       </header>
 

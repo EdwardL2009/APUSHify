@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, orderBy, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
-import { Note, UserProfile, APUSH_UNITS } from '../types';
+import { UserProfile, APUSH_UNITS } from '../types';
 import { persistence } from '../lib/persistence';
 import { motion, AnimatePresence } from 'motion/react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FileText, ChevronRight, Target, ArrowRight, Sparkles, BookOpen, Rocket, ClipboardCheck } from 'lucide-react';
+import { Target, ArrowRight, Sparkles, BookOpen, Rocket, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { cn } from '../lib/utils';
@@ -19,33 +19,6 @@ export default function Home({
   userProfile: UserProfile | null;
   setActiveTab: (tab: string) => void;
 }) {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [isAdmin] = useState(auth.currentUser?.email === 'youjialiu2009@gmail.com');
-
-  useEffect(() => {
-    // Load notes from local persistence first
-    const loadLocal = async () => {
-      const cached = await persistence.get<Note[]>('global_notes');
-      if (cached) {
-        setNotes(cached);
-      }
-    };
-    loadLocal();
-
-    const q = query(
-      collection(db, 'notes'),
-      orderBy('createdAt', 'desc'),
-      limit(20)
-    );
-    return onSnapshot(q, (snapshot) => {
-      const notesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Note));
-      setNotes(notesData);
-      persistence.set('global_notes', notesData);
-    }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, 'notes');
-    });
-  }, []);
-
   const lastUnitData = useMemo(() => {
     if (!userProfile?.stats?.unitsProgress) return null;
     const units = Object.entries(userProfile.stats.unitsProgress)
@@ -236,63 +209,6 @@ export default function Home({
               <span className="text-[28px] font-black">{unit.id}</span>
             </motion.button>
           ))}
-        </div>
-      </section>
-
-      {/* Interactive Feed */}
-      <section className="space-y-6 pb-12">
-        <div className="flex items-center justify-between px-2">
-           <div className="flex items-center gap-3">
-              <div className="w-2 h-8 bg-primary rounded-full" />
-              <h3 className="text-lg font-black tracking-tight text-foreground">New Discoveries</h3>
-           </div>
-        </div>
-        
-        <div className="space-y-4 px-2">
-          <AnimatePresence mode="popLayout">
-            {notes.length === 0 ? (
-              <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="py-20 text-center border-dashed border-4 border-border rounded-[2.5rem] bg-muted/30"
-              >
-                <Sparkles className="mx-auto text-primary/20 mb-4" size={48} />
-                <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground italic">Fetching high-score content...</p>
-              </motion.div>
-            ) : (
-              notes.slice(0, 5).map((note, idx) => (
-                <motion.div
-                  key={note.id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: idx * 0.1 }}
-                >
-                  <Card 
-                    className="group cursor-pointer rounded-[2rem] bg-card border-none hover:shadow-2xl transition-all p-7 flex items-center justify-between shadow-xl ring-1 ring-border"
-                    onClick={() => setActiveTab('flashcards')}
-                  >
-                    <div className="flex items-center gap-6">
-                      <div className="w-14 h-14 rounded-2xl bg-primary/5 dark:bg-muted flex items-center justify-center text-primary/40 group-hover:text-primary transition-all shadow-inner">
-                        <FileText size={24} />
-                      </div>
-                      <div className="space-y-2">
-                        <h4 className="text-lg font-black text-foreground tracking-tight group-hover:text-primary transition-colors">
-                          {note.title}
-                        </h4>
-                        <div className="flex items-center gap-3">
-                          <span className="text-[10px] font-black text-rose-500 uppercase tracking-widest bg-rose-500/5 px-2 py-0.5 rounded-full">{note.category}</span>
-                          <span className="text-[10px] font-black text-muted-foreground uppercase opacity-40">Unit {note.unit}</span>
-                        </div>
-                      </div>
-                    </div>
-              <div className="w-10 h-10 rounded-full bg-slate-50 dark:bg-card flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all shadow-sm">
-                <ChevronRight size={20} />
-              </div>
-                  </Card>
-                </motion.div>
-              ))
-            )}
-          </AnimatePresence>
         </div>
       </section>
     </div>
