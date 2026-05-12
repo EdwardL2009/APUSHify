@@ -34,7 +34,7 @@ export default function Logo({ className, size = 'md', showText = true, theme = 
       {showText && (
         <div className="flex flex-col">
           <h1 className={cn(
-            "font-black tracking-tight text-slate-900 dark:text-white leading-none",
+            "font-black tracking-tight text-foreground leading-none",
             currentSize.text
           )}>
             APUSH<span className="text-primary">ify</span>

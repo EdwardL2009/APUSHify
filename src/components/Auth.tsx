@@ -1,11 +1,12 @@
 import { signInWithGoogle } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
-import { Sparkles, ArrowRight, BookOpen } from 'lucide-react';
-import { motion } from 'motion/react';
+import { Sparkles, ArrowRight, BookOpen, Sun, Moon } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
+import { useState, useEffect } from 'react';
 import Logo from './Logo';
 
-export default function Auth() {
+export default function Auth({ onThemeToggle, isDarkMode }: { onThemeToggle: () => void, isDarkMode: boolean }) {
   const handleLogin = async () => {
     try {
       console.log('Initiating Google Login...');
@@ -22,76 +23,112 @@ export default function Auth() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center p-8 bg-off-white dark:bg-zinc-950 overflow-hidden">
-      {/* Playful Accents */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-10 left-10 w-20 h-20 bg-primary/10 rounded-full blur-2xl animate-pulse" />
-        <div className="absolute bottom-20 right-10 w-32 h-32 bg-gold/10 rounded-full blur-3xl animate-bounce duration-3000" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full opacity-[0.03]" 
-             style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, var(--color-primary) 1px, transparent 0)', backgroundSize: '40px 40px' }} />
+    <div className="fixed inset-0 h-screen w-screen flex flex-col items-center p-6 bg-background overflow-hidden transition-colors duration-500">
+      {/* Structural Background Pattern */}
+      <div className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.05]" 
+           style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, var(--color-primary) 1px, transparent 0)', backgroundSize: '40px 40px' }} />
+      
+      {/* Decorative Blur Orbs */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
       </div>
 
-      <motion.div 
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-sm space-y-20 relative z-10"
-      >
-        <div className="flex flex-col items-center gap-6">
-          <Logo size="xl" />
-          <div className="text-center space-y-2">
-            <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">Ready to Review?</h2>
-          </div>
-        </div>
-
+      <div className="relative z-10 w-full max-w-sm h-full flex flex-col items-center justify-between pt-16 pb-12">
+        {/* Header Section */}
         <motion.div 
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          className="space-y-12"
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col items-center gap-4"
+        >
+          <motion.div
+            initial={{ scale: 0.8, rotate: -5 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={{ type: "spring", damping: 12 }}
+          >
+            <Logo size="md" />
+          </motion.div>
+          
+          <div className="text-center">
+            <h2 className="text-2xl font-black tracking-tight text-foreground italic flex flex-col items-center">
+              <span>Ready to</span>
+              <span className="relative">
+                Review?
+                <div className="absolute -bottom-1 left-0 w-full h-2 bg-primary/20 rounded-full -rotate-1" />
+              </span>
+            </h2>
+          </div>
+        </motion.div>
+
+        {/* Center Card Section */}
+        <motion.div
+           initial={{ opacity: 0, scale: 0.95 }}
+           animate={{ opacity: 1, scale: 1 }}
+           transition={{ delay: 0.1 }}
+           className="w-full"
         >
           <CardWrapper>
-            <div className="space-y-6">
-              <div className="flex items-center gap-4 bg-primary/5 p-4 rounded-2xl border-2 border-primary/10">
-                <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-white shadow-lg">
+            <div className="space-y-4">
+              <div className="flex items-center gap-4 bg-muted p-4 rounded-[1.25rem] border border-border">
+                <div className="shrink-0 w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-white shadow-md ring-2 ring-primary/10">
                   <Sparkles size={20} />
                 </div>
-                <div className="text-[10px] font-black uppercase tracking-widest text-primary leading-tight">
-                  An AI powered study tool<br/><span className="opacity-50">to help Ridgewood kids</span>
+                <div className="text-[10px] font-black uppercase tracking-[0.15em] text-foreground font-heading leading-tight text-left">
+                  Your Ultimate AI<br/>Study Tool
                 </div>
               </div>
 
               <Button 
-                className="w-full h-16 text-xs font-black uppercase tracking-widest rounded-2xl bg-primary text-white hover:bg-primary-soft transition-all flex items-center justify-center gap-3 shadow-[0_6px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none"
+                className="w-full h-14 text-xs font-black uppercase tracking-[0.2em] rounded-xl bg-primary text-white hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-3 shadow-[0_4px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none"
                 onClick={handleLogin}
               >
-                 Pass Kirtane's Class {"->"}
+                 Enter Archives {"->"}
               </Button>
             </div>
           </CardWrapper>
-          
-          <div className="flex flex-col items-center gap-4">
-             <div className="flex items-center gap-2 text-slate-300 dark:text-zinc-700">
-               <BookOpen size={16} />
-               <div className="h-px w-8 bg-current" />
-               <Sparkles size={16} />
+        </motion.div>
+
+        {/* Footer Section with Integrated Theme Toggle */}
+        <div className="flex flex-col items-center gap-6 w-full">
+          {/* Theme Toggle Switch */}
+          <div className="flex items-center gap-4 bg-muted/50 p-1.5 rounded-2xl border border-border shadow-sm">
+            <button 
+              onClick={() => isDarkMode && onThemeToggle()}
+              className={`p-2 rounded-xl transition-all ${!isDarkMode ? 'bg-card text-primary shadow-md' : 'text-muted-foreground'}`}
+            >
+              <Sun size={18} />
+            </button>
+            <button 
+              onClick={() => !isDarkMode && onThemeToggle()}
+              className={`p-2 rounded-xl transition-all ${isDarkMode ? 'bg-card text-primary shadow-md' : 'text-muted-foreground'}`}
+            >
+              <Moon size={18} />
+            </button>
+          </div>
+
+          <div className="flex flex-col items-center gap-3">
+             <div className="flex items-center gap-3 text-border">
+               <BookOpen size={14} className="text-muted-foreground/30" />
+               <div className="h-px w-16 bg-current" />
+               <Sparkles size={14} className="text-primary/40" />
              </div>
-             <p className="text-[10px] font-black text-center text-muted-foreground/40 uppercase tracking-widest">
+             <p className="text-[9px] font-black text-center text-muted-foreground/60 uppercase tracking-[0.3em] font-heading">
                Your Ultimate APUSH Sidekick
              </p>
           </div>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
     </div>
   );
 }
 
 function CardWrapper({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-white dark:bg-zinc-900 p-8 rounded-[2rem] shadow-2xl border-4 border-slate-50 dark:border-zinc-800 relative group overflow-hidden">
-      <div className="absolute top-0 right-0 p-4 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity">
-        <Logo size="lg" showText={false} />
+    <div className="bg-card p-6 rounded-[1.5rem] shadow-2xl border-4 border-muted relative group overflow-hidden ring-1 ring-border">
+      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+      <div className="relative z-10">
+        {children}
       </div>
-      {children}
     </div>
   );
 }

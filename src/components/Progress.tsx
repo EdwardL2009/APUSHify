@@ -56,10 +56,10 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
   }, [unitData, categoryData, stats]);
 
   return (
-    <div className="space-y-12 py-8 animate-in fade-in duration-1000 px-2">
+    <div className="space-y-12 py-8 px-2">
       <header className="space-y-2 px-2">
-        <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter leading-none">My Growth</h1>
-        <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Analyzing your academic progress</p>
+        <h1 className="text-5xl font-black text-black dark:text-white tracking-tighter leading-none italic">My Growth</h1>
+        <p className="text-[11px] text-primary font-black uppercase tracking-widest bg-primary/10 px-4 py-1 rounded-full w-fit">Analyzing your academic progress</p>
       </header>
 
       {/* Global Data Cards */}
@@ -67,14 +67,14 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="rounded-[2.5rem] p-10 bg-gradient-to-br from-primary to-primary-soft text-white flex flex-col justify-between h-56 group overflow-hidden relative shadow-2xl shadow-primary/20"
+          className="rounded-[2.5rem] p-8 sm:p-10 bg-gradient-to-br from-primary to-primary-soft text-white flex flex-col items-center justify-center text-center h-56 group overflow-hidden relative shadow-2xl shadow-primary/20"
         >
-          <div className="relative z-10 w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-lg">
+          <div className="relative z-10 w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center shadow-lg mb-4">
             <ClipboardCheck size={28} className="text-white" />
           </div>
-          <div className="relative z-10 space-y-1">
-            <div className="text-5xl font-black italic tracking-tighter text-white leading-none">{stats?.totalQuestions || 0}</div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-white/60">Questions Completed</div>
+          <div className="relative z-10 space-y-1 w-full text-center">
+            <div className="text-4xl sm:text-5xl font-black italic tracking-tighter text-white leading-none">{stats?.totalQuestions || 0}</div>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-white/60">Questions Done</div>
           </div>
           <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none group-hover:scale-110 group-hover:rotate-12 transition-transform">
              <Rocket size={100} />
@@ -85,17 +85,17 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1 }}
-          className="rounded-[2.5rem] p-10 bg-white dark:bg-card border-4 border-slate-100 dark:border-zinc-800 flex flex-col justify-between h-56 shadow-xl relative overflow-hidden"
+          className="rounded-[2.5rem] p-8 sm:p-10 bg-white dark:bg-card border-4 border-border dark:border-border/50 flex flex-col items-center justify-center text-center h-56 shadow-xl relative overflow-hidden"
         >
           <div className="absolute -right-6 -bottom-6 opacity-5 rotate-12">
             <Flame size={120} fill="currentColor" className="text-emerald-500" />
           </div>
-          <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shadow-inner">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shadow-inner mb-4">
             <TrendingUp size={28} />
           </div>
-          <div className="space-y-1 relative z-10">
-            <div className="text-5xl font-black italic tracking-tighter text-emerald-600 leading-none">{Math.round(recommendations.totalAccuracy)}%</div>
-            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Accuracy Score</div>
+          <div className="space-y-1 relative z-10 w-full text-center">
+            <div className="text-4xl sm:text-5xl font-black italic tracking-tighter text-emerald-600 leading-none">{Math.round(recommendations.totalAccuracy)}%</div>
+            <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Accuracy Score</div>
           </div>
         </motion.div>
       </section>
@@ -116,7 +116,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
           </div>
           <h3 className="text-xs font-black uppercase tracking-widest text-gold-foreground bg-gold px-4 py-1.5 rounded-full">Strategic Insight</h3>
         </div>
-        <p className="text-lg text-slate-700 dark:text-slate-200 leading-relaxed font-bold italic relative z-10">
+        <p className="text-lg text-black dark:text-slate-200 leading-relaxed font-bold italic relative z-10">
           "Doing great! To improve more efficiently, try focusing on <span className="text-primary underline decoration-primary/30 decoration-4 underline-offset-8">{recommendations.weakestCategory?.name || 'various categories'}</span>. 
           Refreshing your knowledge on <span className="text-primary">Unit {recommendations.weakestUnit?.id || 'Curriculum'}</span> will help you maintain your daily momentum!"
         </p>
@@ -126,7 +126,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       <section className="space-y-8 px-2">
         <div className="flex items-center gap-3">
           <div className="w-2 h-8 bg-primary rounded-full" />
-          <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Mastery by Period</h3>
+          <h3 className="text-lg font-black tracking-tight text-primary dark:text-white">Mastery by Period</h3>
         </div>
         <div className="grid grid-cols-2 gap-6">
           {unitData.map((unit, idx) => (
@@ -136,7 +136,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                animate={{ opacity: 1, y: 0 }}
                transition={{ delay: 0.3 + (idx * 0.05) }}
              >
-               <Card className="rounded-[2rem] border-4 border-slate-100 dark:border-zinc-800 p-10 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
+               <Card className="rounded-[2rem] border-4 border-border dark:border-border/50 p-10 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
                  <div className="flex flex-col items-center gap-6">
                    <div className="relative w-28 h-28 flex items-center justify-center">
                      <ResponsiveContainer width="100%" height="100%">
@@ -160,7 +160,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                        </PieChart>
                      </ResponsiveContainer>
                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-lg font-black text-slate-900 dark:text-white italic leading-none">{Math.round(unit.percentage)}%</span>
+                        <span className="text-lg font-black text-black dark:text-white italic leading-none">{Math.round(unit.percentage)}%</span>
                      </div>
                    </div>
                    <div className="text-center space-y-2">
@@ -178,14 +178,14 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       <section className="space-y-8 px-2 pb-10">
         <div className="flex items-center gap-3">
           <div className="w-2 h-8 bg-emerald-500 rounded-full" />
-          <h3 className="text-lg font-black tracking-tight text-slate-900 dark:text-white">Skill Breakdown</h3>
+          <h3 className="text-lg font-black tracking-tight text-primary dark:text-white">Skill Breakdown</h3>
         </div>
-        <Card className="rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 p-12 bg-white dark:bg-card space-y-12 shadow-2xl">
+        <Card className="rounded-[2.5rem] border-4 border-border dark:border-border/50 p-12 bg-white dark:bg-card space-y-12 shadow-2xl">
           {categoryData.map((cat, i) => (
             <div key={i} className="space-y-5">
               <div className="flex justify-between items-end px-2">
                 <div className="space-y-2">
-                   <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight leading-none">
+                   <p className="text-lg font-black text-black dark:text-white tracking-tight leading-none">
                      {cat.name}
                    </p>
                    <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60 leading-none">{cat.total} points tracked</p>
@@ -195,7 +195,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                    <span className="text-xs font-black text-primary/40 uppercase">%</span>
                 </div>
               </div>
-              <div className="h-6 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner relative">
+              <div className="h-6 w-full bg-muted dark:bg-muted/50 rounded-full overflow-hidden p-1 shadow-inner relative">
                 <motion.div 
                    initial={{ width: 0 }}
                    animate={{ width: `${cat.percentage}%` }}
@@ -213,7 +213,7 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
       </section>
 
       {/* Footer */}
-      <footer className="py-16 text-center space-y-6 border-t-2 border-slate-100 dark:border-zinc-800">
+      <footer className="py-8 text-center space-y-6 border-t-2 border-border dark:border-border/50">
          <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20" />
          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-relaxed max-w-[280px] mx-auto italic opacity-40">
            APUSHify Analytics • Mastering history, one day at a time.

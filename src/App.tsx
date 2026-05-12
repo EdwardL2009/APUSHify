@@ -32,19 +32,31 @@ export default function App() {
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [activeTab, setActiveTab] = useState('home');
-  const [isDark] = useState(() => {
+  const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('theme') === 'dark' || 
-        (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      const saved = localStorage.getItem('theme');
+      if (saved) return saved === 'dark';
+      // Default to light mode for the "clean" look user expects
+      return false; 
     }
     return false;
   });
 
+  const toggleTheme = () => {
+    const newDark = !isDark;
+    console.log('Toggling theme to:', newDark ? 'dark' : 'light');
+    setIsDark(newDark);
+    localStorage.setItem('theme', newDark ? 'dark' : 'light');
+  };
+
   useEffect(() => {
+    console.log('Theme Effect Triggered. isDark:', isDark);
     if (isDark) {
       document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
     } else {
       document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
     }
   }, [isDark]);
 
@@ -152,17 +164,17 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    return <Login />;
+   if (!user) {
+    return <Login onThemeToggle={() => setIsDark(!isDark)} isDarkMode={isDark} />;
   }
 
   if (userProfile && !userProfile.school) {
     return (
-      <div className="min-h-screen bg-off-white dark:bg-zinc-950 flex items-center justify-center p-8 selection:bg-primary/20">
+      <div className="min-h-screen bg-background flex items-center justify-center p-8 selection:bg-primary/20">
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-[2.5rem] p-10 shadow-2xl border-4 border-slate-50 dark:border-zinc-800 space-y-10 relative overflow-hidden"
+          className="w-full max-w-sm bg-card rounded-[2.5rem] p-10 shadow-2xl border-4 border-border space-y-10 relative overflow-hidden"
         >
           <div className="absolute -top-10 -right-10 opacity-[0.03]">
              <Logo size="xl" showText={false} />
@@ -172,7 +184,7 @@ export default function App() {
                 <Brain size={32} />
              </div>
              <div className="space-y-2">
-                <h2 className="text-2xl font-black tracking-tight text-slate-800 dark:text-white">One More Thing!</h2>
+                <h2 className="text-2xl font-black tracking-tight text-foreground">One More Thing!</h2>
                 <p className="text-sm font-bold text-muted-foreground italic px-4">"Where are you currently conquering history?"</p>
              </div>
           </div>
@@ -183,7 +195,7 @@ export default function App() {
                 <input 
                    type="text" 
                    placeholder="e.g., West High School"
-                   className="w-full h-14 px-6 rounded-2xl bg-slate-50 dark:bg-zinc-800 border-2 border-slate-100 dark:border-zinc-700 font-bold focus:outline-none focus:border-primary transition-all"
+                   className="w-full h-14 px-6 rounded-2xl bg-muted dark:bg-muted/50 border-2 border-border font-bold focus:outline-none focus:border-primary transition-all text-foreground"
                    onKeyDown={(e) => {
                      if (e.key === 'Enter') {
                        const value = (e.target as HTMLInputElement).value;
@@ -223,16 +235,16 @@ export default function App() {
       case 'flashcards': return <Flashcards />;
       case 'mcq': return <MCQ />;
       case 'progress': return <Progress userProfile={userProfile} />;
-      case 'profile': return <Profile userProfile={userProfile} />;
+      case 'profile': return <Profile userProfile={userProfile} isDark={isDark} toggleTheme={toggleTheme} />;
       default: return <Home userProfile={userProfile} setActiveTab={setActiveTab} />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans selection:bg-primary/20">
-      <div className="max-w-[440px] mx-auto min-h-screen bg-background relative shadow-2xl overflow-hidden md:border-x border-border/50">
+    <div className="min-h-screen bg-background font-sans selection:bg-primary/20 flex justify-center transition-colors duration-500">
+      <div className="w-full max-w-[440px] min-h-screen bg-card relative shadow-[0_0_80px_rgba(0,0,0,0.06)] dark:shadow-none overflow-hidden md:border-x border-border flex flex-col">
         <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-end pointer-events-none">
-           <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 opacity-60">V0.3.5</div>
+           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.4.6</div>
         </header>
 
         <AnimatePresence mode="wait">
@@ -242,7 +254,7 @@ export default function App() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -10 }}
             transition={{ duration: 0.25, ease: "easeInOut" }}
-            className="h-screen overflow-y-auto p-6 pt-16 pb-36"
+            className="h-screen overflow-y-auto p-6 pt-16 pb-28"
           >
             {renderTab()}
           </motion.div>

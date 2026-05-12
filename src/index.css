@@ -7,31 +7,31 @@
     --font-heading: "Outfit", sans-serif;
     --font-sans: "Inter", sans-serif;
     
-    /* Duolingo-inspired Palette */
-    --color-primary: #9c2e3a; 
-    --color-primary-soft: #c54b5a;
-    --color-primary-dark: #7a222c;
+    /* Refined APUSHify Palette */
+    --color-primary: #800000; /* Maroon */
+    --color-primary-soft: #a02020;
+    --color-primary-dark: #600000;
     --color-primary-foreground: #ffffff;
-    --color-off-white: #fdfdfd;
-    --color-background: #fdfdfd;
-    --color-foreground: #2d2d2d;
+    --color-off-white: #ffffff;
+    --color-background: #ffffff;
+    --color-foreground: #000000;
     
     --color-card: #ffffff;
-    --color-card-foreground: #2d2d2d;
+    --color-card-foreground: #000000;
     
     --color-gold: #ffc107;
     --color-gold-foreground: #000000;
 
-    --color-secondary: #f0f0f0;
-    --color-secondary-foreground: #9c2e3a;
+    --color-secondary: #ffffff;
+    --color-secondary-foreground: #800000;
     
-    --color-muted: #f7f7f7;
-    --color-muted-foreground: #777777;
+    --color-muted: #f9fafb;
+    --color-muted-foreground: #2d2d2d;
     
-    --color-border: #e5e5e5;
-    --color-input: #e5e5e5;
+    --color-border: #f3f4f6;
+    --color-input: #f3f4f6;
 
-    --color-glass-bg: rgba(255, 255, 255, 0.8);
+    --color-glass-bg: rgba(255, 255, 255, 0.9);
     --color-glass-border: rgba(0, 0, 0, 0.05);
 
     --radius-sm: 0.5rem;
@@ -45,26 +45,26 @@
 }
 
 .dark {
-    --color-background: #0f172a; /* Slate/Navy */
-    --color-foreground: #f1f5f9;
+    --color-background: #000000 !important;
+    --color-foreground: #ffffff !important;
     
-    --color-card: #1e293b;
-    --color-card-foreground: #f1f5f9;
+    --color-card: #0a0a0a !important;
+    --color-card-foreground: #ffffff !important;
     
-    --color-primary: #c54b5a;
-    --color-primary-dark: #9c2e3a;
-    --color-primary-foreground: #ffffff;
+    --color-primary: #c54b5a !important;
+    --color-primary-dark: #9c2e3a !important;
+    --color-primary-foreground: #ffffff !important;
     
-    --color-gold: #fbbf24;
+    --color-gold: #fbbf24 !important;
 
-    --color-muted: #1e293b;
-    --color-muted-foreground: #94a3b8;
+    --color-muted: #111111 !important;
+    --color-muted-foreground: #888888 !important;
     
-    --color-border: #334155;
-    --color-input: #334155;
+    --color-border: #1a1a1a !important;
+    --color-input: #1a1a1a !important;
 
-    --color-glass-bg: rgba(30, 41, 59, 0.8);
-    --color-glass-border: rgba(255, 255, 255, 0.05);
+    --color-glass-bg: rgba(10, 10, 10, 0.8) !important;
+    --color-glass-border: rgba(255, 255, 255, 0.05) !important;
 }
 
 :root {

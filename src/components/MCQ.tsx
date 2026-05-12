@@ -142,7 +142,7 @@ export default function MCQ() {
           </motion.div>
         </motion.div>
         <div className="text-center space-y-4">
-          <h3 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white">Setting up Review...</h3>
+          <h3 className="text-3xl font-black tracking-tight text-foreground">Setting up Review...</h3>
           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-emerald-50!0 border-2 border-emerald-500/10 px-4 py-1.5 rounded-full">Analyzing historical concepts...</p>
         </div>
       </div>
@@ -153,56 +153,56 @@ export default function MCQ() {
     return (
       <div className="space-y-12 py-8 animate-in fade-in slide-in-from-bottom-2 duration-700 px-2">
         <header className="space-y-2 px-2">
-          <h2 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">Practice Drills</h2>
+          <h2 className="text-5xl font-black text-primary tracking-tighter">Practice Drills</h2>
           <p className="text-[11px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-4 py-1 rounded-full w-fit">Evaluate your understanding</p>
         </header>
 
-        <Card className="rounded-[2.5rem] border-4 border-slate-100 dark:border-zinc-800 p-12 bg-white dark:bg-card space-y-12 relative overflow-hidden shadow-2xl">
+        <Card className="rounded-[2.5rem] border-4 border-border dark:border-border/50 p-12 bg-white dark:bg-card space-y-12 relative overflow-hidden shadow-2xl">
           <div className="relative z-10 space-y-10">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shadow-inner">
                 <Target size={24} />
               </div>
-              <h4 className="text-sm font-black uppercase tracking-widest text-slate-800 dark:text-slate-200">Select Difficulty Area</h4>
+              <h4 className="text-sm font-black uppercase tracking-widest text-foreground">Select Difficulty Area</h4>
             </div>
             
-            <div className="space-y-6">
+            <div className="space-y-3">
               <button
                 onClick={() => setSelectedPeriod('all')}
                 className={cn(
-                  "w-full px-8 py-5 rounded-[1.5rem] text-sm font-black uppercase tracking-[0.2em] transition-all duration-300 border-4",
+                  "w-full h-12 rounded-[1rem] text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 border-4",
                   selectedPeriod === 'all' 
-                    ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_6px_0_#059669] active:translate-y-1 active:shadow-none" 
+                    ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_3px_0_#059669] active:translate-y-1 active:shadow-none" 
                     : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-emerald-500/20 active:scale-95"
                 )}
               >
                 All Units (1-9)
               </button>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-2">
                 {APUSH_UNITS.map(unit => (
                   <button
                     key={unit.id}
                     onClick={() => setSelectedPeriod(unit.id)}
                     className={cn(
-                      "px-4 py-6 rounded-[1.5rem] text-xs font-black uppercase tracking-widest transition-all duration-300 border-4",
+                      "h-12 rounded-[1rem] text-sm font-black uppercase transition-all duration-300 border-4 flex items-center justify-center",
                       selectedPeriod === unit.id 
-                        ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_4px_0_#059669] active:translate-y-1 active:shadow-none" 
-                        : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-emerald-500/20 active:scale-95"
+                        ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_3px_0_#059669] active:translate-y-1 active:shadow-none" 
+                        : "bg-muted dark:bg-card text-muted-foreground border-border dark:border-border/50 hover:border-emerald-500/20 active:scale-95"
                     )}
                   >
-                    U{unit.id}
+                    {unit.id}
                   </button>
                 ))}
               </div>
             </div>
           </div>
           
-          <div className="relative z-10 pt-8 border-t-2 border-slate-50 dark:border-zinc-800">
+          <div className="relative z-10 pt-1 border-t-2 border-border dark:border-border/50">
             <Button 
               onClick={generateQuiz} 
-              className="w-full h-20 rounded-[2rem] text-base font-black uppercase tracking-[0.1em] bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-4 shadow-[0_8px_0_#059669] active:translate-y-1 active:shadow-none"
+              className="w-full h-14 sm:h-16 rounded-2xl text-[10px] sm:text-xs font-black uppercase tracking-normal bg-emerald-500 text-white hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 px-4 shadow-[0_5px_0_#059669] active:translate-y-1 active:shadow-none overflow-hidden"
             >
-              Start Unit Review <ChevronRight size={24} />
+              Start Review <ChevronRight size={18} />
             </Button>
           </div>
           
@@ -221,8 +221,8 @@ export default function MCQ() {
     <div className="space-y-10 pb-12 py-8 px-2 animate-in fade-in duration-700">
       <header className="flex items-end justify-between px-2">
         <div className="space-y-1">
-          <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tighter leading-none italic">Question {currentIndex + 1}</h2>
-          <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
+          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">Question {currentIndex + 1}</h2>
+          <p className="text-[10px] text-primary font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
         </div>
         <div className="text-right pb-1">
            <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
@@ -230,7 +230,7 @@ export default function MCQ() {
       </header>
 
       <div className="px-2">
-        <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner ring-1 ring-slate-200 dark:ring-zinc-700">
+        <div className="h-4 w-full bg-muted dark:bg-card rounded-full overflow-hidden p-1 shadow-inner ring-1 ring-border">
            <motion.div 
              initial={{ width: 0 }}
              animate={{ width: `${progress}%` }}
@@ -256,7 +256,7 @@ export default function MCQ() {
                 {currentQ.category}
               </span>
             </div>
-            <h3 className="text-3xl font-black leading-[1.2] text-slate-800 dark:text-white tracking-tight italic">
+            <h3 className="text-3xl font-black leading-[1.2] text-foreground tracking-tight italic">
               {currentQ.text}
             </h3>
           </div>
@@ -273,7 +273,7 @@ export default function MCQ() {
                   onClick={() => handleAnswer(idx)}
                   className={cn(
                     "w-full p-10 rounded-[2.5rem] text-left text-lg transition-all duration-300 border-4 flex items-center justify-between group relative overflow-hidden",
-                    !isAnswered && "bg-white dark:bg-card border-slate-100 dark:border-zinc-800 hover:border-emerald-500/20 active:scale-95 shadow-xl",
+                    !isAnswered && "bg-white dark:bg-card border-border dark:border-border/50 hover:border-emerald-500/20 active:scale-95 shadow-xl",
                     isAnswered && isCorrect && "border-emerald-500 bg-emerald-500/5 text-emerald-700 font-black shadow-[0_0_20px_rgba(16,185,129,0.2)]",
                     isAnswered && isSelected && !isCorrect && "border-primary bg-primary/5 text-primary font-black",
                     isAnswered && !isCorrect && !isSelected && "border-transparent opacity-40 grayscale scale-95"
@@ -306,7 +306,7 @@ export default function MCQ() {
                 animate={{ opacity: 1, y: 0 }}
                 className="space-y-8 px-2"
               >
-                <div className="rounded-[2.5rem] p-12 bg-white dark:bg-zinc-900 border-4 border-slate-100 dark:border-zinc-800 shadow-2xl relative overflow-hidden">
+                <div className="rounded-[2.5rem] p-12 bg-white dark:bg-card border-4 border-border dark:border-border/50 shadow-2xl relative overflow-hidden">
                   <div className="absolute top-0 right-0 p-8 opacity-5">
                     <Brain size={120} />
                   </div>
@@ -317,11 +317,11 @@ export default function MCQ() {
                     <span className="text-xs font-black uppercase tracking-widest text-primary/60">Historical Explanation</span>
                   </div>
                   
-                  <p className="text-lg text-slate-700 dark:text-slate-300 leading-relaxed font-bold italic mb-10 relative z-10">
+                  <p className="text-lg text-black dark:text-slate-300 leading-relaxed font-bold italic mb-10 relative z-10">
                     "{currentQ.explanation}"
                   </p>
 
-                  <div className="pt-8 border-t-4 border-dashed border-slate-50 dark:border-zinc-800">
+                  <div className="pt-8 border-t-4 border-dashed border-border dark:border-border/50">
                     {!detailedExplanation ? (
                       <Button 
                         variant="ghost" 

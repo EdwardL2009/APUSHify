@@ -11,8 +11,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import Logo from './Logo';
 
-export default function Profile({ userProfile }: { userProfile: UserProfile | null }) {
-  const [darkMode, setDarkMode] = useState(() => document.documentElement.classList.contains('dark'));
+export default function Profile({ userProfile, isDark, toggleTheme }: { userProfile: UserProfile | null, isDark: boolean, toggleTheme: () => void }) {
   const [isSchoolModalOpen, setIsSchoolModalOpen] = useState(false);
   const [tempSchool, setTempSchool] = useState(userProfile?.school || '');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -22,15 +21,6 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
   const streakPerLevel = 5;
   const level = Math.floor(streak / streakPerLevel) + 1;
   const progressToNextLevel = (streak % streakPerLevel) / streakPerLevel * 100;
-
-  const toggleTheme = () => {
-    const isDark = document.documentElement.classList.toggle('dark');
-    setDarkMode(isDark);
-    localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    toast.success(isDark ? "Dark Theme Activated" : "Light Theme Activated", {
-      description: "Atmosphere adjusted for historian comfort."
-    });
-  };
 
   const handleLogout = () => {
     toast.promise(auth.signOut(), {
@@ -82,7 +72,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
       title: "App Settings",
       items: [
         { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: () => { setTempSchool(userProfile?.school || ''); setIsSchoolModalOpen(true); }, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
-        { icon: darkMode ? Sun : Moon, label: "Appearance", sub: darkMode ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
+        { icon: isDark ? Sun : Moon, label: "Appearance", sub: isDark ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
         { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
       ]
     },
@@ -112,15 +102,15 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
             transition={{ duration: 4, repeat: Infinity }}
             className="absolute -inset-1 bg-gradient-to-tr from-primary via-gold to-primary rounded-[3rem] blur-xl opacity-20"
           />
-          <Avatar className="w-40 h-40 border-8 border-white dark:border-zinc-800 shadow-2xl relative z-10 rounded-[3rem]">
+          <Avatar className="w-40 h-40 border-8 border-white dark:border-border/50 shadow-2xl relative z-10 rounded-[3rem]">
             <AvatarImage src={userProfile?.photoURL || ''} />
-            <AvatarFallback className="bg-slate-100 dark:bg-zinc-800 text-slate-400 text-5xl font-black rounded-none">
+            <AvatarFallback className="bg-muted dark:bg-muted/50 text-muted-foreground text-5xl font-black rounded-none">
               {userProfile?.name?.charAt(0) || 'U'}
             </AvatarFallback>
           </Avatar>
           <button 
             onClick={() => fileInputRef.current?.click()}
-            className="absolute -bottom-4 -right-4 p-4 bg-primary text-white shadow-xl border-4 border-white dark:border-zinc-900 z-20 rounded-3xl hover:rotate-12 transition-transform active:scale-95"
+            className="absolute -bottom-4 -right-4 p-4 bg-primary text-white shadow-xl border-4 border-white dark:border-background z-20 rounded-3xl hover:rotate-12 transition-transform active:scale-95"
           >
             <Camera size={24} />
           </button>
@@ -134,60 +124,60 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
         </div>
         
         <div className="text-center space-y-3">
-          <h2 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{userProfile?.name}</h2>
-          <div className="flex items-center justify-center gap-2 px-4 py-2 bg-primary/5 rounded-full border border-primary/10 transition-colors">
+          <h2 className="text-4xl font-black text-primary tracking-tight">{userProfile?.name}</h2>
+          <div className="flex items-center justify-center gap-2 px-4 py-2 bg-muted dark:bg-primary/10 rounded-full border border-border transition-colors">
             <GraduationCap size={16} className="text-primary" />
-            <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Student at {userProfile?.school || 'The Academy'}</p>
+            <p className="text-xs font-bold text-foreground tracking-tight">Student at {userProfile?.school || 'The Academy'}</p>
           </div>
         </div>
       </header>
 
       {/* Streak & Progression Card */}
       <section className="space-y-6 px-2">
-        <Card className="modern-card p-10 bg-white dark:bg-card overflow-hidden relative border-none shadow-2xl shadow-primary/5">
-          <div className="flex items-center justify-between gap-8">
-            <div className="space-y-4 flex-1">
-               <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
-                    <Flame size={24} className={cn(streak > 0 && "animate-pulse")} />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-black uppercase text-muted-foreground tracking-widest leading-none">Study Streak</p>
-                    <p className="text-3xl font-black text-slate-900 dark:text-white mt-1 italic">{streak} Days</p>
-                  </div>
-               </div>
+        <Card className="modern-card p-6 sm:p-10 bg-white dark:bg-card overflow-hidden relative border-none shadow-2xl shadow-primary/5">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-left">
+            <div className="space-y-4 flex-1 w-full text-center sm:text-left">
+          <div className="flex flex-col items-center gap-6">
+            <div className="w-16 h-16 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+              <Flame size={24} className={cn(streak > 0 && "animate-pulse")} />
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none">Study Streak</p>
+              <p className="text-2xl sm:text-3xl font-black text-foreground mt-1 italic">{streak} Days</p>
+            </div>
+          </div>
 
-               <div className="space-y-2">
-                  <div className="flex justify-between items-end">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Level Up Progress</p>
-                    <p className="text-[10px] font-black text-primary uppercase">Lv. {level}</p>
+               <div className="space-y-2 w-full">
+                  <div className="flex justify-between items-end px-1">
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Level Up</p>
+                    <p className="text-[10px] font-black text-primary uppercase leading-none">Lv. {level}</p>
                   </div>
-                  <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-1 shadow-inner">
+                  <div className="h-3 w-full bg-muted dark:bg-muted/50 rounded-full overflow-hidden p-0.5 shadow-inner">
                     <motion.div 
                       initial={{ width: 0 }}
                       animate={{ width: `${progressToNextLevel}%` }}
                       className="h-full bg-gradient-to-r from-primary to-primary-soft rounded-full relative"
                     >
-                      <div className="absolute top-0 right-0 w-2 h-full bg-white/30" />
+                      <div className="absolute top-0 right-0 w-1.5 h-full bg-white/30" />
                     </motion.div>
                   </div>
-                  <p className="text-[9px] font-bold text-center text-muted-foreground mt-1 uppercase tracking-widest">
-                    {streakPerLevel - (streak % streakPerLevel)} days until Level Up!
+                  <p className="text-[8px] font-bold text-center text-muted-foreground mt-1 uppercase tracking-widest">
+                    {streakPerLevel - (streak % streakPerLevel)} days until next tier
                   </p>
                </div>
             </div>
 
             <motion.div 
               animate={{ 
-                scale: 1 + (streak * 0.02),
-                y: [0, -10, 0]
+                scale: 1 + (Math.min(streak, 30) * 0.01),
+                y: [0, -5, 0]
               }}
               transition={{
                 y: { duration: 2, repeat: Infinity, ease: "easeInOut" }
               }}
-              className="w-24 h-24 flex items-center justify-center text-rose-500"
+              className="w-16 h-16 sm:w-24 sm:h-24 flex items-center justify-center text-rose-500 shrink-0"
             >
-               <Flame size={80} fill="currentColor" className="drop-shadow-[0_0_20px_rgba(244,63,94,0.3)]" />
+               <Flame size={60} fill="currentColor" className="drop-shadow-[0_0_15px_rgba(244,63,94,0.3)] sm:w-20 sm:h-20" />
             </motion.div>
           </div>
         </Card>
@@ -203,18 +193,18 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
                  <button 
                    key={i} 
                    onClick={item.action}
-                   className="w-full flex items-center justify-between p-6 transition-all hover:bg-slate-50 dark:hover:bg-zinc-800/30 group text-left modern-card"
+                   className="w-full flex items-center justify-between p-6 transition-all hover:bg-muted dark:hover:bg-muted/20 group text-left modern-card"
                  >
                    <div className="flex items-center gap-6">
                       <div className={cn("w-14 h-14 rounded-3xl flex items-center justify-center transition-all group-hover:scale-110", item.bg, item.color)}>
                         <item.icon size={28} />
                       </div>
                       <div>
-                        <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight">{item.label}</p>
+                        <p className="text-lg font-black text-foreground tracking-tight">{item.label}</p>
                         <p className="text-[10px] font-bold text-muted-foreground uppercase opacity-60 tracking-widest mt-1">{item.sub}</p>
                       </div>
                    </div>
-                   <div className="w-10 h-10 rounded-2xl bg-slate-100 dark:bg-zinc-800 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
+                   <div className="w-10 h-10 rounded-2xl bg-muted dark:bg-muted/50 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
                     <ChevronRight size={20} />
                    </div>
                  </button>
@@ -233,9 +223,9 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
         </Button>
       </div>
 
-      <footer className="text-center pt-8 space-y-6 pb-20 relative z-10">
+      <footer className="text-center pt-8 space-y-4 pb-4 relative z-10 border-t-2 border-border dark:border-border/50">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-muted-foreground opacity-30 tracking-[0.5em]">APUSHify • Version 0.3.5</p>
+          <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-muted-foreground/30 tracking-[0.5em]">APUSHify • Version 0.4.6</p>
       </footer>
 
       <AnimatePresence>
@@ -252,13 +242,13 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 20 }}
-              className="w-full max-w-sm bg-white dark:bg-zinc-900 rounded-[2.5rem] p-10 shadow-2xl relative z-10 space-y-8 border-4 border-slate-100 dark:border-zinc-800"
+              className="w-full max-w-sm bg-white dark:bg-card rounded-[2.5rem] p-10 shadow-2xl relative z-10 space-y-8 border-4 border-border dark:border-border/50"
             >
               <div className="space-y-2 text-center">
                 <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 mx-auto mb-4">
                   <GraduationCap size={32} />
                 </div>
-                <h3 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">Confirm School</h3>
+                <h3 className="text-2xl font-black text-foreground tracking-tight">Confirm School</h3>
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest bg-emerald-500/5 px-4 py-1.5 rounded-full inline-block">Update your institution</p>
               </div>
 
@@ -268,7 +258,7 @@ export default function Profile({ userProfile }: { userProfile: UserProfile | nu
                   value={tempSchool}
                   onChange={(e) => setTempSchool(e.target.value)}
                   placeholder="Enter school name..."
-                  className="w-full h-16 px-6 rounded-2xl bg-slate-50 dark:bg-zinc-800 border-none ring-2 ring-slate-100 dark:ring-zinc-700 focus:ring-4 focus:ring-primary/20 transition-all font-bold text-slate-700 dark:text-slate-200"
+                  className="w-full h-16 px-6 rounded-2xl bg-muted dark:bg-muted/50 border-none ring-2 ring-border dark:ring-border/50 focus:ring-4 focus:ring-primary/20 transition-all font-bold text-slate-700 dark:text-slate-200"
                   autoFocus
                 />
                 
