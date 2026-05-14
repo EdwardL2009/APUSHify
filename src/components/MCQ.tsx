@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, addDoc, serverTimestamp, updateDoc, doc, increment, getDocs, where } from 'firebase/firestore';
+import { collection, query, addDoc, serverTimestamp, updateDoc, doc, increment, getDocs, where, limit } from 'firebase/firestore';
 import { Question, APUSH_UNITS } from '../types';
 import { aiService } from '../lib/ai-services';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket } from 'lucide-react';
+import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -20,19 +20,19 @@ export default function MCQ() {
   const [explaining, setExplaining] = useState(false);
   const [detailedExplanation, setDetailedExplanation] = useState<string | null>(null);
   const [score, setScore] = useState(0);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
 
   const generateQuiz = async () => {
     if (!auth.currentUser) return;
     setLoading(true);
     try {
-      const q = selectedPeriod === 'all' 
+      const q = selectedPeriods.length === 0 
         ? query(collection(db, 'notes'), limit(20))
-        : query(collection(db, 'notes'), where('unit', '==', selectedPeriod), limit(20));
+        : query(collection(db, 'notes'), where('unit', 'in', selectedPeriods), limit(20));
       
       const snapshot = await getDocs(q);
       if (snapshot.empty) {
-        toast.error(`No collective intelligence found for Unit ${selectedPeriod}. Feed the database first!`);
+        toast.error(`No collective intelligence found for selected units. Feed the database first!`);
         setLoading(false);
         return;
       }
@@ -171,10 +171,10 @@ export default function MCQ() {
             
             <div className="space-y-3">
               <button
-                onClick={() => setSelectedPeriod('all')}
+                onClick={() => setSelectedPeriods([])}
                 className={cn(
                   "w-full h-12 rounded-[1rem] text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 border-4",
-                  selectedPeriod === 'all' 
+                  selectedPeriods.length === 0 
                     ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_3px_0_#059669] active:translate-y-1 active:shadow-none" 
                     : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-emerald-500/20 active:scale-95"
                 )}
@@ -185,10 +185,20 @@ export default function MCQ() {
                 {APUSH_UNITS.map(unit => (
                   <button
                     key={unit.id}
-                    onClick={() => setSelectedPeriod(unit.id)}
+                    onClick={() => {
+                      if (selectedPeriods.includes(unit.id)) {
+                        setSelectedPeriods(selectedPeriods.filter(p => p !== unit.id));
+                      } else {
+                        if (selectedPeriods.length >= 10) {
+                          toast.error("Max 10 units allowed for synthesis");
+                          return;
+                        }
+                        setSelectedPeriods([...selectedPeriods, unit.id]);
+                      }
+                    }}
                     className={cn(
                       "h-12 rounded-[1rem] text-sm font-black uppercase transition-all duration-300 border-4 flex items-center justify-center",
-                      selectedPeriod === unit.id 
+                      selectedPeriods.includes(unit.id)
                         ? "bg-emerald-500 border-emerald-500 text-white shadow-[0_3px_0_#059669] active:translate-y-1 active:shadow-none" 
                         : "bg-muted dark:bg-card text-muted-foreground border-border dark:border-border/50 hover:border-emerald-500/20 active:scale-95"
                     )}

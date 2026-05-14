@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, onSnapshot, addDoc, serverTimestamp, getDocs, where } from 'firebase/firestore';
+import { collection, query, onSnapshot, addDoc, serverTimestamp, getDocs, where, limit } from 'firebase/firestore';
 import { Flashcard as FlashcardType, APUSH_UNITS } from '../types';
 import { aiService } from '../lib/ai-services';
 import { persistence } from '../lib/persistence';
@@ -17,7 +17,7 @@ export default function Flashcards() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
 
   useEffect(() => {
     if (!auth.currentUser) return;
@@ -47,14 +47,14 @@ export default function Flashcards() {
     setLoading(true);
     try {
       const notesRef = collection(db, 'notes');
-      const q = selectedPeriod === 'all'
+      const q = selectedPeriods.length === 0
         ? query(notesRef, limit(20))
-        : query(notesRef, where('unit', '==', selectedPeriod), limit(20));
+        : query(notesRef, where('unit', 'in', selectedPeriods), limit(20));
       
       const snapshot = await getDocs(q);
       
       if (snapshot.empty) {
-        toast.error(`No collective intelligence found for Unit ${selectedPeriod}. Provide some data first!`);
+        toast.error(`No collective intelligence found for selected units. Provide some data first!`);
         setLoading(false);
         return;
       }
@@ -140,10 +140,10 @@ export default function Flashcards() {
             
             <div className="space-y-3">
               <button
-                onClick={() => setSelectedPeriod('all')}
+                onClick={() => setSelectedPeriods([])}
                 className={cn(
                   "w-full h-12 rounded-[1rem] text-[9px] sm:text-[10px] font-black uppercase tracking-widest transition-all duration-300 border-4",
-                  selectedPeriod === 'all' 
+                  selectedPeriods.length === 0 
                     ? "bg-primary border-primary text-white shadow-[0_3px_0_#7a222c] active:translate-y-1 active:shadow-none" 
                     : "bg-slate-50 dark:bg-zinc-800/50 text-slate-400 border-slate-100 dark:border-zinc-800 hover:border-primary/20 active:scale-95"
                 )}
@@ -154,10 +154,20 @@ export default function Flashcards() {
                 {APUSH_UNITS.map(unit => (
                   <button
                     key={unit.id}
-                    onClick={() => setSelectedPeriod(unit.id)}
+                    onClick={() => {
+                      if (selectedPeriods.includes(unit.id)) {
+                        setSelectedPeriods(selectedPeriods.filter(p => p !== unit.id));
+                      } else {
+                        if (selectedPeriods.length >= 10) {
+                          toast.error("Max 10 units allowed for synthesis");
+                          return;
+                        }
+                        setSelectedPeriods([...selectedPeriods, unit.id]);
+                      }
+                    }}
                     className={cn(
                       "h-12 rounded-[1rem] text-sm font-black uppercase transition-all duration-300 border-4 flex items-center justify-center",
-                      selectedPeriod === unit.id 
+                      selectedPeriods.includes(unit.id)
                         ? "bg-primary border-primary text-white shadow-[0_3px_0_#7a222c] active:translate-y-1 active:shadow-none" 
                         : "bg-muted dark:bg-card text-muted-foreground border-border dark:border-border/50 hover:border-primary/20 active:scale-95"
                     )}

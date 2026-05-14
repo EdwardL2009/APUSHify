@@ -244,7 +244,7 @@ export default function App() {
     <div className="min-h-screen bg-background font-sans selection:bg-primary/20 flex justify-center transition-colors duration-500">
       <div className="w-full max-w-[440px] min-h-screen bg-card relative shadow-[0_0_80px_rgba(0,0,0,0.06)] dark:shadow-none overflow-hidden md:border-x border-border flex flex-col">
         <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-end pointer-events-none">
-           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.4.7</div>
+           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.4.8</div>
         </header>
 
         <AnimatePresence mode="wait">
