@@ -4,6 +4,7 @@ import {
   initializeAuth,
   browserLocalPersistence,
   indexedDBLocalPersistence,
+  inMemoryPersistence,
   browserPopupRedirectResolver,
   GoogleAuthProvider, 
   signInWithPopup, 
@@ -21,29 +22,61 @@ export { firebaseConfig };
 
 const app = initializeApp(firebaseConfig);
 
-// Improved initialization for Safari/iOS storage partitioning with sandbox fallback
+// Improved initialization for Safari/iOS storage partitioning, third-party sandboxes, and Vercel containers
 let initializedAuth;
-try {
-  // Detect Safari, iOS WebView, or browsers on iOS (which use WebKit and share the IndexedDB partition limits)
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
-  const isIOS = /iphone|ipad|ipod/.test(ua) || (ua.includes('mac') && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
-  const isSafari = ua.includes('safari') && !ua.includes('chrome') && !ua.includes('android');
 
-  if (isIOS || isSafari) {
-    console.log('Mobile/Safari/iOS environment detected. Using resilient LocalStorage-only persistence to prevent IndexedDB matching-pattern Safari bugs.');
+// Step 1: Detect explicit Mobile/Safari platforms to proactively bypass IndexedDB partition bugs
+const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+const isIOS = /iphone|ipad|ipod/.test(ua) || (ua.includes('mac') && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+const isSafari = ua.includes('safari') && !ua.includes('chrome') && !ua.includes('android');
+
+if (isIOS || isSafari) {
+  console.log('Mobile/Safari/iOS environment detected. Avoiding default IndexedDB to prevent platform partition bugs. Swapping to LocalStorage persistence with Redirect Resolver...');
+  try {
     initializedAuth = initializeAuth(app, {
       persistence: [browserLocalPersistence],
       popupRedirectResolver: browserPopupRedirectResolver,
     });
-  } else {
+  } catch (err) {
+    console.warn('initializeAuth with LocalStorage failed. Trying in-memory fallback...', err);
+    try {
+      initializedAuth = initializeAuth(app, {
+        persistence: [inMemoryPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+    } catch (innerErr) {
+      console.error('All preferred initializations failed. Falling back to getAuth:', innerErr);
+      initializedAuth = getAuth(app);
+    }
+  }
+} else {
+  // Step 2: Try standard full persistence on standard desktop environments
+  try {
+    console.log('Standard environment detected. Try standard IndexedDB + LocalStorage setup...');
     initializedAuth = initializeAuth(app, {
       persistence: [indexedDBLocalPersistence, browserLocalPersistence],
       popupRedirectResolver: browserPopupRedirectResolver,
     });
+  } catch (err) {
+    console.warn('initializeAuth with IndexedDB failed (likely due to strict Vercel/sandbox iframe restrictions). Downgrading to LocalStorage-only with Redirect Resolver...', err);
+    try {
+      initializedAuth = initializeAuth(app, {
+        persistence: [browserLocalPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+    } catch (err2) {
+      console.warn('LocalStorage initialization failed inside the container. Downgrading to InMemory-only with Redirect Resolver...', err2);
+      try {
+        initializedAuth = initializeAuth(app, {
+          persistence: [inMemoryPersistence],
+          popupRedirectResolver: browserPopupRedirectResolver,
+        });
+      } catch (err3) {
+        console.error('Everything failed, fallback to raw getAuth (redirects may have limited functionality):', err3);
+        initializedAuth = getAuth(app);
+      }
+    }
   }
-} catch (e) {
-  console.warn('initializeAuth with advanced persistence failed (usually due to restrictive iframe sandbox/private-browsing limits). Falling back to resilient standard getAuth:', e);
-  initializedAuth = getAuth(app);
 }
 
 export const auth = initializedAuth;
