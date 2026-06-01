@@ -34,8 +34,12 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme');
-      if (saved) return saved === 'dark';
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved) return saved === 'dark';
+      } catch (e) {
+        console.warn('localStorage theme retrieval is restricted in this sandbox:', e);
+      }
       // Default to light mode for the "clean" look user expects
       return false; 
     }
@@ -46,7 +50,11 @@ export default function App() {
     const newDark = !isDark;
     console.log('Toggling theme to:', newDark ? 'dark' : 'light');
     setIsDark(newDark);
-    localStorage.setItem('theme', newDark ? 'dark' : 'light');
+    try {
+      localStorage.setItem('theme', newDark ? 'dark' : 'light');
+    } catch (e) {
+      console.warn('localStorage theme setting is restricted in this sandbox:', e);
+    }
   };
 
   useEffect(() => {

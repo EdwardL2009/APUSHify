@@ -12,7 +12,7 @@ import {
   getRedirectResult, 
   signInWithCredential 
 } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, memoryLocalCache, doc, getDocFromServer } from 'firebase/firestore';
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
@@ -81,7 +81,37 @@ if (isIOS || isSafari) {
 
 export const auth = initializedAuth;
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Progressive DB storage caching strategies to circumvent iframe sandbox and partitioned cookie rules
+let initializedDb;
+const isIframe = typeof window !== 'undefined' && (window.self !== window.top);
+
+if (isIframe || isSafari || isIOS) {
+  console.log('Partition-prone or sandboxed web environment active. Utilizing safe HTML5 in-memory local cache structure for Firestore...');
+  try {
+    initializedDb = initializeFirestore(app, {
+      localCache: memoryLocalCache()
+    }, firebaseConfig.firestoreDatabaseId);
+  } catch (err) {
+    console.warn('initializeFirestore with memoryLocalCache failed, falling back to standard getFirestore:', err);
+    initializedDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+} else {
+  try {
+    initializedDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  } catch (err) {
+    console.warn('Standard getFirestore initialization failed. Trying in-memory cache config...', err);
+    try {
+      initializedDb = initializeFirestore(app, {
+        localCache: memoryLocalCache()
+      }, firebaseConfig.firestoreDatabaseId);
+    } catch (err2) {
+      console.error('All Firestore database initializations failed! Defaulting...:', err2);
+      initializedDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    }
+  }
+}
+
+export const db = initializedDb;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 googleProvider.addScope('profile');
