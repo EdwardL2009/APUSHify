@@ -67,3 +67,32 @@ logger.info('APUSHify Core Client Engine loaded.', {
   userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown Node/Browser Context',
   href: typeof window !== 'undefined' ? window.location.href : 'N/A'
 });
+
+// Configure responsive global event-based telemetry trackers for sandboxes
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (event) => {
+    // Avoid double logging if triggered by custom handlers
+    const errMessage = event.message || 'Unknown runtime exception';
+    const metadata = {
+      filename: event.filename || 'unknown',
+      lineno: event.lineno || 0,
+      colno: event.colno || 0,
+      errorStack: event.error?.stack || 'No inline stack trace object was raised from the DOM Exception'
+    };
+    logger.error(`Unhandled Screen Exception: ${errMessage}`, metadata, 'global-unhandled-err');
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    const errMessage = reason instanceof Error ? reason.message : String(reason);
+    const metadata = {
+      reasonType: typeof reason,
+      errorStack: reason instanceof Error ? reason.stack : 'No stack trace was packed for this rejected promise.',
+      reasonObject: typeof reason === 'object' ? reason : undefined
+    };
+    logger.error(`Promise Reject Crash: ${errMessage}`, metadata, 'global-unhandled-rejection');
+  });
+  
+  logger.info('Telemetry active: Global screen and promise-rejection trackers registered.');
+}
+

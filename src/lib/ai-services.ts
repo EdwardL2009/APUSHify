@@ -21,12 +21,25 @@ async function callAIApi(params: { model: string; contents: any; generationConfi
     body: JSON.stringify(params),
   });
   
-  if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error || "AI call failed");
+  const text = await response.text();
+  
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch (parseError) {
+    console.error("AI API returned non-JSON response payload:", text.slice(0, 500));
+    if (!response.ok) {
+      throw new Error(`AI System returned an invalid server state (Code ${response.status}: ${response.statusText || 'Unavailable'}). Please verify that the Gemini API server is online.`);
+    } else {
+      throw new Error("AI translation received an incomplete response format. Please try again in a few moments.");
+    }
   }
   
-  return await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "AI engine call failed");
+  }
+  
+  return data;
 }
 
 export const aiService = {
