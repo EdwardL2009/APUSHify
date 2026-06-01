@@ -3,9 +3,9 @@ import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card } from '@/components/ui/card';
-import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles, Camera, Brain } from 'lucide-react';
+import { LogOut, Settings, Shield, Mail, Moon, Sun, ChevronRight, Flame, GraduationCap, Sparkles, Camera, Brain, Database, UploadCloud, Terminal } from 'lucide-react';
 import { useState, useRef } from 'react';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -16,6 +16,15 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
   const [tempSchool, setTempSchool] = useState(userProfile?.school || '');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streak = userProfile?.streak || 0;
+
+  // Bulk Seed States
+  const [pastedJson, setPastedJson] = useState('');
+  const [isImportingData, setIsImportingData] = useState(false);
+  const [importLogs, setImportLogs] = useState<string[]>([]);
+  const [importStats, setImportStats] = useState({ current: 0, total: 0 });
+
+  // Security authorization checks
+  const isAdmin = userProfile?.email === 'youjialiu2009@gmail.com' || userProfile?.uid === 'Le4tIt0AR6ZkzCRI3y4lylSKkeQ2';
   
   // Calculate level based on streak (e.g., level up every 5 days)
   const streakPerLevel = 5;
@@ -65,6 +74,67 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
     toast.info(`${label} is coming soon!`, {
       description: "We're currently refining this feature for the best experience."
     });
+  };
+
+  const handleBulkImport = async () => {
+    if (!pastedJson.trim()) {
+      toast.error("Please paste some valid JSON notes array first!");
+      return;
+    }
+    setIsImportingData(true);
+    setImportLogs([]);
+    setImportStats({ current: 0, total: 0 });
+
+    try {
+      let parsed: any;
+      try {
+        parsed = JSON.parse(pastedJson);
+      } catch (err: any) {
+        throw new Error(`JSON parsing failed: ${err.message}`);
+      }
+
+      const notesArray = Array.isArray(parsed) ? parsed : [parsed];
+      setImportStats({ current: 0, total: notesArray.length });
+      setImportLogs(prev => [...prev, `🔍 Parsed ${notesArray.length} items successfully. Initiating bulk write to collective database...`]);
+
+      let successCount = 0;
+      for (let i = 0; i < notesArray.length; i++) {
+        const rawNote = notesArray[i];
+        
+        // Setup high-fidelity clean note schema compliant with App type definition
+        const noteData = {
+          userId: rawNote.userId || userProfile?.uid || 'admin_student_01',
+          title: rawNote.title || 'Untitled Lecture note',
+          content: rawNote.content || '',
+          unit: String(rawNote.unit || '1'),
+          category: rawNote.category || 'Other',
+          createdAt: serverTimestamp(),
+        };
+
+        if (!noteData.content.trim()) {
+          setImportLogs(prev => [...prev, `⚠️ [Item ${i+1}] skipped: Content body cannot be empty.`]);
+          continue;
+        }
+
+        try {
+          await addDoc(collection(db, 'notes'), noteData);
+          successCount++;
+          setImportLogs(prev => [...prev, `⚡ [Item ${i+1}/${notesArray.length}] "${noteData.title}" written successfully.`]);
+          setImportStats(prev => ({ ...prev, current: i + 1 }));
+        } catch (error: any) {
+          setImportLogs(prev => [...prev, `❌ [Item ${i+1}] failed to write: ${error.message}`]);
+        }
+      }
+
+      setImportLogs(prev => [...prev, `🎉 Seeding process complete! Added ${successCount} notes directly to the Firestore "notes" collection.`]);
+      toast.success(`Collective intelligence populated with ${successCount} notes!`);
+      setPastedJson('');
+    } catch (e: any) {
+      setImportLogs(prev => [...prev, `🔴 System Error: ${e.message}`]);
+      toast.error('Synthesis initialization failed. Check format.');
+    } finally {
+      setIsImportingData(false);
+    }
   };
 
   const settingsGroups = [
@@ -212,6 +282,73 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
              </div>
           </section>
         ))}
+        
+        {isAdmin && (
+          <section className="space-y-6">
+            <h3 className="text-xs font-black uppercase tracking-widest text-amber-600 dark:text-amber-500 ml-4 flex items-center gap-2">
+              <Database size={14} /> Developer Database Seeding
+            </h3>
+            <Card className="modern-card p-6 bg-white dark:bg-card border-4 border-amber-500/20 shadow-xl space-y-6 overflow-hidden relative">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full pointer-events-none -translate-y-12 translate-x-12 blur-xl" />
+              
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <UploadCloud size={20} />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black tracking-tight text-foreground">Paste Synced APUSH JSON</h4>
+                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground opacity-70">Adds elements directly to `/notes` collection</p>
+                  </div>
+                </div>
+              </div>
+
+              <textarea
+                value={pastedJson}
+                onChange={(e) => setPastedJson(e.target.value)}
+                placeholder='[{"userId":"admin_student_01","title":"Reconstruction Era Thesis","content":"...","unit":"5","category":"Other"}]'
+                className="w-full h-40 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border-2 border-border p-4 font-mono text-xs focus:outline-none focus:border-amber-500 transition-all resize-none text-foreground"
+                disabled={isImportingData}
+              />
+
+              {importLogs.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5 leading-none">
+                    <Terminal size={12} className="text-amber-500" /> Seeding Console Log:
+                  </p>
+                  <div className="w-full h-32 rounded-xl bg-slate-900 border border-slate-800 p-4 font-mono text-[10px] text-zinc-300 overflow-y-auto space-y-1 shadow-inner">
+                    {importLogs.map((log, lIdx) => (
+                      <div key={lIdx} className="leading-relaxed border-b border-white/5 pb-1">{log}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {isImportingData && (
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <span>Importing Items</span>
+                    <span>{importStats.current} / {importStats.total}</span>
+                  </div>
+                  <div className="h-2 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-amber-500 rounded-full transition-all duration-300" 
+                      style={{ width: `${(importStats.current / (importStats.total || 1)) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <Button
+                onClick={handleBulkImport}
+                disabled={isImportingData || !pastedJson.trim()}
+                className="w-full h-14 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black uppercase tracking-widest shadow-[0_5px_0_#9a3412] active:translate-y-1 active:shadow-none transition-all duration-300"
+              >
+                {isImportingData ? 'Executing Secure Seed...' : 'Execute Secure Seed'}
+              </Button>
+            </Card>
+          </section>
+        )}
         
         <Button 
           variant="outline" 
