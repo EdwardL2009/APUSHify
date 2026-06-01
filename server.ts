@@ -35,19 +35,74 @@ async function startServer() {
     try {
       const { model: modelName, contents, generationConfig } = req.body;
       
-      let resolvedModel = "gemini-2.5-flash";
+      // Determine the initial model requested or fallback defaults
+      const requestedModel = modelName || "gemini-3.5-flash";
+      const modelsToTry = [
+        requestedModel,
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite"
+      ];
+      const uniqueModels = Array.from(new Set(modelsToTry.filter(Boolean)));
 
-      // Generate content using modern SDK structure
-      const response = await ai.models.generateContent({
-        model: resolvedModel,
-        contents,
-        config: {
-          responseMimeType: generationConfig?.responseMimeType,
-          responseSchema: generationConfig?.responseSchema,
+      let responseText = "";
+      let success = false;
+      let lastError: any = null;
+
+      for (const currentModel of uniqueModels) {
+        let retries = 3;
+        let delay = 1000;
+
+        while (retries > 0) {
+          try {
+            console.log(`[Proxy] Attempting synthesis with ${currentModel} (${retries - 1} retries left)`);
+            const response = await ai.models.generateContent({
+              model: currentModel,
+              contents,
+              config: {
+                responseMimeType: generationConfig?.responseMimeType,
+                responseSchema: generationConfig?.responseSchema,
+              }
+            });
+
+            if (response && response.text) {
+              responseText = response.text;
+              success = true;
+              break;
+            }
+            throw new Error("Received empty response text from Gemini API.");
+          } catch (err: any) {
+            lastError = err;
+            const errMsg = String(err.message || err);
+            console.warn(`[Proxy] Model ${currentModel} failed: ${errMsg}`);
+
+            const isTransient = errMsg.includes("503") || 
+                                errMsg.includes("UNAVAILABLE") || 
+                                errMsg.includes("429") || 
+                                errMsg.includes("RESOURCE_EXHAUSTED") ||
+                                errMsg.includes("high demand") ||
+                                errMsg.includes("temporary");
+
+            if (isTransient && retries > 1) {
+              retries--;
+              console.log(`[Proxy] Transient error. Retrying in ${delay}ms...`);
+              await new Promise(resolve => setTimeout(resolve, delay));
+              delay *= 2;
+            } else {
+              break; // Try next model fallback
+            }
+          }
         }
-      });
 
-      res.json({ text: response.text });
+        if (success) {
+          break;
+        }
+      }
+
+      if (!success) {
+        throw lastError || new Error("All AI translation/generation attempts failed due to rate-limiting or provider load.");
+      }
+
+      res.json({ text: responseText });
     } catch (error) {
       console.error("Gemini Error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "AI Generation failed" });
