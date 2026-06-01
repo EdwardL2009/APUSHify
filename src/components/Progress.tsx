@@ -3,9 +3,54 @@ import { Card } from '@/components/ui/card';
 import { Target, TrendingUp, Award, ClipboardCheck, Sparkles, Rocket, Flame } from 'lucide-react';
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { motion } from 'motion/react';
 import Logo from './Logo';
+
+function ProgressCircle({ 
+  percentage, 
+  size = 56, 
+  strokeWidth = 6, 
+  primaryClass = "text-primary", 
+  secondaryClass = "text-zinc-100 dark:text-zinc-800" 
+}: { 
+  percentage: number; 
+  size?: number; 
+  strokeWidth?: number; 
+  primaryClass?: string; 
+  secondaryClass?: string; 
+}) {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percentage)) / 100) * circumference;
+
+  return (
+    <svg width={size} height={size} className="transform -rotate-90 select-none">
+      {/* Background ring */}
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="transparent"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        className={secondaryClass}
+      />
+      {/* Progress ring */}
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="transparent"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeDasharray={circumference}
+        strokeDashoffset={strokeDashoffset}
+        strokeLinecap="round"
+        className={cn("transition-all duration-700 ease-out", primaryClass)}
+      />
+    </svg>
+  );
+}
 
 export default function Progress({ userProfile }: { userProfile: UserProfile | null }) {
   const stats = userProfile?.stats;
@@ -139,26 +184,13 @@ export default function Progress({ userProfile }: { userProfile: UserProfile | n
                <Card className="rounded-[1.25rem] border-2 border-border dark:border-border/50 p-3 sm:p-4 bg-white dark:bg-card hover:border-primary/20 transition-all group relative overflow-hidden shadow-xl active:scale-95">
                  <div className="flex flex-col items-center gap-3">
                    <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center">
-                     <ResponsiveContainer width="100%" height="100%">
-                       <PieChart>
-                         <Pie
-                           data={unit.chartData}
-                           cx="50%"
-                           cy="50%"
-                           innerRadius={20}
-                           outerRadius={26}
-                           paddingAngle={0}
-                           dataKey="value"
-                           startAngle={90}
-                           endAngle={-270}
-                           stroke="none"
-                           cornerRadius={3}
-                         >
-                           <Cell fill={unit.percentage > 0 ? "var(--color-primary)" : "var(--color-secondary)"} />
-                           <Cell fill="var(--color-muted)" />
-                         </Pie>
-                       </PieChart>
-                     </ResponsiveContainer>
+                     <ProgressCircle 
+                       percentage={unit.percentage} 
+                       size={52} 
+                       strokeWidth={5} 
+                       primaryClass={unit.percentage > 0 ? "text-primary" : "text-primary/10"} 
+                       secondaryClass="text-zinc-100 dark:text-zinc-800"
+                     />
                      <div className="absolute inset-0 flex flex-col items-center justify-center">
                         <span className="text-[10px] sm:text-xs font-black text-foreground italic leading-none">{Math.round(unit.percentage)}%</span>
                      </div>

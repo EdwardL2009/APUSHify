@@ -8,9 +8,54 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Target, ArrowRight, Sparkles, BookOpen, Rocket, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { cn } from '../lib/utils';
 import Logo from './Logo';
+
+function ProgressCircle({ 
+  percentage, 
+  size = 64, 
+  strokeWidth = 6, 
+  primaryClass = "text-primary", 
+  secondaryClass = "text-neutral-100 dark:text-zinc-800" 
+}: { 
+  percentage: number; 
+  size?: number; 
+  strokeWidth?: number; 
+  primaryClass?: string; 
+  secondaryClass?: string; 
+}) {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percentage)) / 100) * circumference;
+
+  return (
+    <svg width={size} height={size} className="transform -rotate-90 select-none">
+      {/* Background ring */}
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="transparent"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        className={secondaryClass}
+      />
+      {/* Progress ring */}
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={radius}
+        fill="transparent"
+        stroke="currentColor"
+        strokeWidth={strokeWidth}
+        strokeDasharray={circumference}
+        strokeDashoffset={strokeDashoffset}
+        strokeLinecap="round"
+        className={cn("transition-all duration-700 ease-out", primaryClass)}
+      />
+    </svg>
+  );
+}
 
 export default function Home({ 
   userProfile, 
@@ -99,26 +144,13 @@ export default function Home({
             </div>
             
             <div className="relative w-40 h-40 shrink-0 flex items-center justify-center scale-110">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={lastUnitData.chartData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={70}
-                    dataKey="value"
-                    startAngle={90}
-                    endAngle={-270}
-                    stroke="none"
-                    paddingAngle={0}
-                    cornerRadius={10}
-                  >
-                    <Cell fill="var(--color-primary)" />
-                    <Cell fill="var(--color-secondary)" />
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
+              <ProgressCircle 
+                percentage={lastUnitData.percentage} 
+                size={130} 
+                strokeWidth={12} 
+                primaryClass="text-primary" 
+                secondaryClass="text-zinc-100 dark:text-zinc-800" 
+              />
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="text-3xl font-black text-foreground leading-none">{lastUnitData.percentage}%</span>
                 <span className="text-[9px] font-black text-primary uppercase tracking-widest mt-1">Mastery</span>

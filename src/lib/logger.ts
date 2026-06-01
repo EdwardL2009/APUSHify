@@ -68,31 +68,63 @@ logger.info('APUSHify Core Client Engine loaded.', {
   href: typeof window !== 'undefined' ? window.location.href : 'N/A'
 });
 
+// Helper to capture every key/property of arbitrary DOMExceptions or Custom SDK Errors in Sandbox
+function serializeErrorDetails(err: any): Record<string, any> {
+  if (!err) return { info: "No active error object was raised." };
+  
+  const serialized: Record<string, any> = {};
+  
+  // Explicitly check key characteristics of DOMExceptions or standard Errors
+  const standardKeys = [
+    'message', 'name', 'code', 'stack', 'filename', 'lineno', 'colno',
+    'status', 'statusText', 'url', 'reason', 'type', 'className'
+  ];
+  
+  for (const key of standardKeys) {
+    if (err[key] !== undefined && err[key] !== null) {
+      serialized[key] = String(err[key]);
+    }
+  }
+
+  // Iterate over custom properties to avoid losing Firebase specific keys (e.g. error.code or metadata)
+  try {
+    for (const key in err) {
+      if (serialized[key] === undefined && err[key] !== undefined && err[key] !== null) {
+        try {
+          const val = err[key];
+          serialized[key] = typeof val === 'object' ? JSON.stringify(val) : String(val);
+        } catch (_) {
+          serialized[key] = String(err[key]);
+        }
+      }
+    }
+  } catch (_) {}
+
+  return serialized;
+}
+
 // Configure responsive global event-based telemetry trackers for sandboxes
 if (typeof window !== 'undefined') {
   window.addEventListener('error', (event) => {
-    // Avoid double logging if triggered by custom handlers
-    const errMessage = event.message || 'Unknown runtime exception';
-    const metadata = {
-      filename: event.filename || 'unknown',
-      lineno: event.lineno || 0,
-      colno: event.colno || 0,
-      errorStack: event.error?.stack || 'No inline stack trace object was raised from the DOM Exception'
-    };
-    logger.error(`Unhandled Screen Exception: ${errMessage}`, metadata, 'global-unhandled-err');
+    const errMessage = event.message || 'Unknown unhandled exception';
+    const errorDetails = serializeErrorDetails(event.error || event);
+    
+    // Supplement with event characteristics if missing
+    if (!errorDetails.filename && event.filename) errorDetails.filename = event.filename;
+    if (!errorDetails.lineno && event.lineno) errorDetails.lineno = String(event.lineno);
+    if (!errorDetails.colno && event.colno) errorDetails.colno = String(event.colno);
+    
+    logger.error(`Critical App Exception: ${errMessage}`, errorDetails, 'global-unhandled-err');
   });
 
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason;
-    const errMessage = reason instanceof Error ? reason.message : String(reason);
-    const metadata = {
-      reasonType: typeof reason,
-      errorStack: reason instanceof Error ? reason.stack : 'No stack trace was packed for this rejected promise.',
-      reasonObject: typeof reason === 'object' ? reason : undefined
-    };
-    logger.error(`Promise Reject Crash: ${errMessage}`, metadata, 'global-unhandled-rejection');
+    const errMessage = reason && (reason.message || reason.name) ? (reason.message || reason.name) : String(reason);
+    const errorDetails = serializeErrorDetails(reason);
+    
+    logger.error(`Unhandled Promise Rejection: ${errMessage}`, errorDetails, 'global-unhandled-rejection');
   });
   
-  logger.info('Telemetry active: Global screen and promise-rejection trackers registered.');
+  logger.info('Telemetry active: High-fidelity sandboxed error and event trace interceptors registered.');
 }
 
