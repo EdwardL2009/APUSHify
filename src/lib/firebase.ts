@@ -16,6 +16,7 @@ import { getFirestore, initializeFirestore, memoryLocalCache, doc, getDocFromSer
 import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth';
 import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
+import { logger } from './logger';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export { firebaseConfig };
@@ -249,18 +250,26 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   }
+  logger.error(`Firestore ${operationType} operation failed on "${path || 'unknown'}": ${errInfo.error}`, errInfo, 'firestore');
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
 // Connection test as required by instructions
-async function testConnection() {
+export async function testConnection() {
   try {
+    logger.info('Executing database diagnostics ping...', null, 'test-connection');
     await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error("Please check your Firebase configuration.");
+    logger.success('Database diagnostics ping succeeded. Firestore is online & connected!', null, 'test-connection');
+    return { success: true, message: 'Database online & available.' };
+  } catch (error: any) {
+    const errorStr = error instanceof Error ? error.message : String(error);
+    logger.warn(`Database diagnostics ping returned state: ${errorStr}`, error, 'test-connection');
+    
+    if (errorStr.toLowerCase().includes('string did not match')) {
+      logger.error('Security restriction or Iframe sandbox pattern check blocked storage connection. Suggest opening in a new tab.', null, 'sandbox-guard');
     }
+    return { success: false, message: errorStr };
   }
 }
 testConnection();
