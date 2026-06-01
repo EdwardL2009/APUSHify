@@ -1,5 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { 
+  getAuth,
   initializeAuth,
   browserLocalPersistence,
   indexedDBLocalPersistence,
@@ -20,11 +21,19 @@ export { firebaseConfig };
 
 const app = initializeApp(firebaseConfig);
 
-// Improved initialization for Safari/iOS storage partitioning
-export const auth = initializeAuth(app, {
-  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-  popupRedirectResolver: browserPopupRedirectResolver,
-});
+// Improved initialization for Safari/iOS storage partitioning with sandbox fallback
+let initializedAuth;
+try {
+  initializedAuth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+} catch (e) {
+  console.warn('initializeAuth with advanced persistence failed (usually due to restrictive iframe sandbox/private-browsing limits). Falling back to resilient standard getAuth:', e);
+  initializedAuth = getAuth(app);
+}
+
+export const auth = initializedAuth;
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
@@ -95,8 +104,16 @@ export const signInWithGoogle = async () => {
     
     // User-friendly error messaging
     let message = 'An unexpected error occurred during sign-in.';
+    const errString = String(error.message || error.toString());
     
-    if (error.code === 'auth/unauthorized-domain') {
+    if (
+      errString.includes('string did not match') ||
+      errString.includes('expected pattern') ||
+      error.name === 'SecurityError' ||
+      error.code === 'auth/web-storage-unsupported'
+    ) {
+      message = 'Sign-in restricted within iframe sandboxes. Please click the "Open in New Tab" icon in the top-right corner of the screen to sign in securely!';
+    } else if (error.code === 'auth/unauthorized-domain') {
       message = 'This domain is not authorized for Google Sign-In. Please add it to your Firebase Console settings.';
     } else if (error.code === 'auth/network-request-failed') {
       message = 'Network error. Please check your internet connection.';
