@@ -3,14 +3,21 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    }
+  }
+});
 
 async function startServer() {
   const app = express();
@@ -27,10 +34,20 @@ async function startServer() {
   app.post("/api/ai/generate", async (req, res) => {
     try {
       const { model: modelName, contents, generationConfig } = req.body;
-      const model = genAI.getGenerativeModel({ model: modelName });
-      const result = await model.generateContent({ contents, generationConfig });
-      const text = result.response.text();
-      res.json({ text });
+      
+      let resolvedModel = "gemini-2.5-flash";
+
+      // Generate content using modern SDK structure
+      const response = await ai.models.generateContent({
+        model: resolvedModel,
+        contents,
+        config: {
+          responseMimeType: generationConfig?.responseMimeType,
+          responseSchema: generationConfig?.responseSchema,
+        }
+      });
+
+      res.json({ text: response.text });
     } catch (error) {
       console.error("Gemini Error:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "AI Generation failed" });

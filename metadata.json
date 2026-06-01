@@ -2,5 +2,7 @@
   "name": "APUSHify",
   "description": "A refined AI-powered companion for AP US History. Features include intelligent note synthesis, practice assessments, and conceptual flashcards designed for collegiate-level study and Mastery of Units 1-9.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

@@ -10,8 +10,8 @@ export const SchemaType = {
 } as any;
 
 const MODELS = {
-  flash: "gemini-1.5-flash",
-  pro: "gemini-1.5-pro"
+  flash: "gemini-3.5-flash",
+  pro: "gemini-3.5-flash"
 };
 
 async function callAIApi(params: { model: string; contents: any; generationConfig?: any }) {
