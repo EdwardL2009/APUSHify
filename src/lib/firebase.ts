@@ -26,58 +26,60 @@ const app = initializeApp(firebaseConfig);
 // Improved initialization for Safari/iOS storage partitioning, third-party sandboxes, and Vercel containers
 let initializedAuth;
 
-// Step 1: Detect explicit Mobile/Safari platforms to proactively bypass IndexedDB partition bugs
 const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
 const isIOS = /iphone|ipad|ipod/.test(ua) || (ua.includes('mac') && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
 const isSafari = ua.includes('safari') && !ua.includes('chrome') && !ua.includes('android');
 
-if (isIOS || isSafari) {
-  console.log('Mobile/Safari/iOS environment detected. Avoiding default IndexedDB to prevent platform partition bugs. Swapping to LocalStorage persistence with Redirect Resolver...');
+const getSafePersistenceList = () => {
+  const list: any[] = [];
+  if (typeof window === 'undefined') return [inMemoryPersistence];
+
+  // Test IndexedDB readability/writability
+  let isIndexedDBAvailable = false;
   try {
-    initializedAuth = initializeAuth(app, {
-      persistence: [browserLocalPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
-    });
-  } catch (err) {
-    console.warn('initializeAuth with LocalStorage failed. Trying in-memory fallback...', err);
-    try {
-      initializedAuth = initializeAuth(app, {
-        persistence: [inMemoryPersistence],
-        popupRedirectResolver: browserPopupRedirectResolver,
-      });
-    } catch (innerErr) {
-      console.error('All preferred initializations failed. Falling back to getAuth:', innerErr);
-      initializedAuth = getAuth(app);
+    if (window.indexedDB) {
+      isIndexedDBAvailable = true;
     }
+  } catch (e) {
+    console.warn('IndexedDB is restricted in this sandboxed context:', e);
   }
-} else {
-  // Step 2: Try standard full persistence on standard desktop environments
+
+  // Test LocalStorage readability/writability
+  let isLocalStorageAvailable = false;
   try {
-    console.log('Standard environment detected. Try standard IndexedDB + LocalStorage setup...');
-    initializedAuth = initializeAuth(app, {
-      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-      popupRedirectResolver: browserPopupRedirectResolver,
-    });
-  } catch (err) {
-    console.warn('initializeAuth with IndexedDB failed (likely due to strict Vercel/sandbox iframe restrictions). Downgrading to LocalStorage-only with Redirect Resolver...', err);
-    try {
-      initializedAuth = initializeAuth(app, {
-        persistence: [browserLocalPersistence],
-        popupRedirectResolver: browserPopupRedirectResolver,
-      });
-    } catch (err2) {
-      console.warn('LocalStorage initialization failed inside the container. Downgrading to InMemory-only with Redirect Resolver...', err2);
-      try {
-        initializedAuth = initializeAuth(app, {
-          persistence: [inMemoryPersistence],
-          popupRedirectResolver: browserPopupRedirectResolver,
-        });
-      } catch (err3) {
-        console.error('Everything failed, fallback to raw getAuth (redirects may have limited functionality):', err3);
-        initializedAuth = getAuth(app);
-      }
+    if (window.localStorage) {
+      const testKey = '__storage_test__';
+      window.localStorage.setItem(testKey, testKey);
+      window.localStorage.removeItem(testKey);
+      isLocalStorageAvailable = true;
     }
+  } catch (e) {
+    console.warn('LocalStorage is restricted in this sandboxed context (e.g. Safari block or sandbox iframe limit):', e);
   }
+
+  const isIframe = window.self !== window.top;
+
+  // Push safe, allowed persistence adapters in order of preference
+  if (!isIframe && !isIOS && !isSafari && isIndexedDBAvailable) {
+    list.push(indexedDBLocalPersistence);
+  }
+  if (isLocalStorageAvailable) {
+    list.push(browserLocalPersistence);
+  }
+  list.push(inMemoryPersistence);
+  return list;
+};
+
+try {
+  const safePersistences = getSafePersistenceList();
+  console.log('Registering Firebase Auth with safe persistence engines:', safePersistences.map(p => p.type));
+  initializedAuth = initializeAuth(app, {
+    persistence: safePersistences,
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+} catch (err: any) {
+  console.warn('initializeAuth failed, falling back to standard getAuth:', err);
+  initializedAuth = getAuth(app);
 }
 
 export const auth = initializedAuth;
