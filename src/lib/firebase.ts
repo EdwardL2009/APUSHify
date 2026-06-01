@@ -24,10 +24,23 @@ const app = initializeApp(firebaseConfig);
 // Improved initialization for Safari/iOS storage partitioning with sandbox fallback
 let initializedAuth;
 try {
-  initializedAuth = initializeAuth(app, {
-    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
-    popupRedirectResolver: browserPopupRedirectResolver,
-  });
+  // Detect Safari, iOS WebView, or browsers on iOS (which use WebKit and share the IndexedDB partition limits)
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+  const isIOS = /iphone|ipad|ipod/.test(ua) || (ua.includes('mac') && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+  const isSafari = ua.includes('safari') && !ua.includes('chrome') && !ua.includes('android');
+
+  if (isIOS || isSafari) {
+    console.log('Mobile/Safari/iOS environment detected. Using resilient LocalStorage-only persistence to prevent IndexedDB matching-pattern Safari bugs.');
+    initializedAuth = initializeAuth(app, {
+      persistence: [browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } else {
+    initializedAuth = initializeAuth(app, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  }
 } catch (e) {
   console.warn('initializeAuth with advanced persistence failed (usually due to restrictive iframe sandbox/private-browsing limits). Falling back to resilient standard getAuth:', e);
   initializedAuth = getAuth(app);
@@ -84,15 +97,20 @@ export const signInWithGoogle = async () => {
         return await signInWithPopup(auth, googleProvider);
       } catch (webError: any) {
         console.warn('signInWithPopup failed:', webError);
-        // Fallback to redirect if popup is blocked or fails
+        const errStr = String(webError.message || webError || '').toLowerCase();
+        // Fallback to redirect if popup is blocked, fails or hit by Safari web-security isolation
         if (
           webError.code === 'auth/popup-blocked' || 
           webError.code === 'auth/popup-closed-by-user' ||
           webError.code === 'auth/cancelled-closure-interaction' ||
-          webError.code === 'auth/network-request-failed'
+          webError.code === 'auth/network-request-failed' ||
+          errStr.includes('string did not match') ||
+          errStr.includes('expected pattern') ||
+          webError.name === 'SecurityError' ||
+          webError.code === 'auth/web-storage-unsupported'
         ) {
-          console.log('Popup failed (blocked/closed/network), falling back to signInWithRedirect');
-          toast.info("Opening secure sign-in page...");
+          console.log('Popup failed, blocked, or restricted. Falling back to signInWithRedirect...');
+          toast.info("Signing in via secure redirect...");
           await signInWithRedirect(auth, googleProvider);
           return null;
         }
