@@ -8,7 +8,7 @@ export interface UserProfile {
   stats: {
     totalQuestions: number;
     correctQuestions: number;
-    unitsProgress: Record<string, { correct: number, total: number }>;
+    unitsProgress: Record<string, { correct: number, total: number, history?: boolean[] }>;
     categoriesProgress: Record<string, { correct: number, total: number }>;
   };
 }

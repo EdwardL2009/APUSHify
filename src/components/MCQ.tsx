@@ -1,18 +1,18 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
 import { collection, query, addDoc, serverTimestamp, updateDoc, doc, increment, getDocs, where, limit } from 'firebase/firestore';
-import { Question, APUSH_UNITS } from '../types';
+import { Question, APUSH_UNITS, UserProfile } from '../types';
 import { aiService } from '../lib/ai-services';
 import { DEFAULT_NOTES } from '../lib/default-notes';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket, FileText, X } from 'lucide-react';
+import { ClipboardCheck, CheckCircle2, XCircle, ChevronRight, RotateCw, Target, Sparkles, Brain, Rocket, FileText, X, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
 import Logo from './Logo';
 
-export default function MCQ() {
+export default function MCQ({ userProfile }: { userProfile?: UserProfile | null }) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -23,9 +23,135 @@ export default function MCQ() {
   const [score, setScore] = useState(0);
   const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
 
+  // Advanced Caching & Dynamic Progress states
+  const [cachedQuestions, setCachedQuestions] = useState<Question[]>([]);
+  const [isPrefetching, setIsPrefetching] = useState(false);
+  const [appending, setAppending] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingPhase, setLoadingPhase] = useState("Initializing neural connection...");
+
+  // Control loading progress emulation for premium UX feel
+  useEffect(() => {
+    let timer: any;
+    if (loading) {
+      setLoadingProgress(0);
+      setLoadingPhase("Analyzing AP US History curriculums...");
+      
+      const phases = [
+        { max: 25, msg: "Establishing secure Gemini neural link...", speed: 60 },
+        { max: 50, msg: "Retrieving high-density historical summaries...", speed: 100 },
+        { max: 75, msg: "Synthesizing master-level concept nodes...", speed: 120 },
+        { max: 92, msg: "Structuring multiple-choice distractor variables...", speed: 150 },
+        { max: 98, msg: "Polishing correct answers & context analysis...", speed: 300 }
+      ];
+
+      let currentIdx = 0;
+      const intervalF = () => {
+        setLoadingProgress(p => {
+          if (p >= 98) return 98;
+          const currentPhase = phases[currentIdx];
+          if (currentPhase && p >= currentPhase.max && currentIdx < phases.length - 1) {
+            currentIdx++;
+            setLoadingPhase(phases[currentIdx].msg);
+          }
+          return p + 1;
+        });
+        const currentSpeed = phases[currentIdx]?.speed || 100;
+        timer = setTimeout(intervalF, currentSpeed);
+      };
+      timer = setTimeout(intervalF, 40);
+    } else {
+      setLoadingProgress(100);
+    }
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  const prefetchNextQuestions = async (current: Question[], periods: string[]) => {
+    if (isPrefetching || !auth.currentUser) return;
+    setIsPrefetching(true);
+    try {
+      console.log("[Background Prefetch] Priming the next 5 unique practice questions...");
+      let noteContent = "";
+      const activeUnitsStr = periods.map(String);
+      const filteredDefaultNotes = activeUnitsStr.length === 0 
+        ? DEFAULT_NOTES 
+        : DEFAULT_NOTES.filter(n => activeUnitsStr.includes(String(n.unit)));
+      
+      noteContent = filteredDefaultNotes.map(n => n.content).join("\n\n---\n\n");
+      const excludeTexts = current.map(q => q.text);
+
+      const moreQuestions = await aiService.generateQuestions(noteContent, 5, excludeTexts);
+      if (moreQuestions && moreQuestions.length > 0) {
+        setCachedQuestions(moreQuestions);
+        console.log(`[Background Prefetch] Successfully primed and cached ${moreQuestions.length} unique questions.`);
+      }
+    } catch (err) {
+      console.warn("[Background Prefetch] Preloading failed silently:", err);
+    } finally {
+      setIsPrefetching(false);
+    }
+  };
+
+  const addMoreQuestions = async () => {
+    if (appending) return;
+    setAppending(true);
+
+    // If still in the middle of prefetching in background, give it up to 5 seconds to finish
+    if (isPrefetching && cachedQuestions.length === 0) {
+      let checkCount = 0;
+      while (cachedQuestions.length === 0 && checkCount < 10) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        checkCount++;
+      }
+    }
+
+    if (cachedQuestions.length > 0) {
+      const addedCount = cachedQuestions.length;
+      const combined = [...questions, ...cachedQuestions];
+      setQuestions(combined);
+      setCachedQuestions([]);
+      setAppending(false);
+      toast.success(`Loaded ${addedCount} additional practice drills instantly from high-speed cache!`, {
+        description: `Questions ${combined.length - addedCount + 1} to ${combined.length} are ready.`
+      });
+      
+      // Prefetch another custom batch of 5 in the background
+      prefetchNextQuestions(combined, selectedPeriods);
+    } else {
+      // Direct live loading as fallback
+      try {
+        toast.info("Cache is warming up... Generating 5 new unique questions live.");
+        let noteContent = "";
+        const activeUnitsStr = selectedPeriods.map(String);
+        const filteredDefaultNotes = activeUnitsStr.length === 0 
+          ? DEFAULT_NOTES 
+          : DEFAULT_NOTES.filter(n => activeUnitsStr.includes(String(n.unit)));
+        
+        noteContent = filteredDefaultNotes.map(n => n.content).join("\n\n---\n\n");
+        const excludeTexts = questions.map(q => q.text);
+
+        const moreQuestions = await aiService.generateQuestions(noteContent, 5, excludeTexts);
+        if (moreQuestions && moreQuestions.length > 0) {
+          const combined = [...questions, ...moreQuestions];
+          setQuestions(combined);
+          toast.success(`Synthesized ${moreQuestions.length} new unique questions.`);
+          prefetchNextQuestions(combined, selectedPeriods);
+        } else {
+          throw new Error("No additional questions were generated.");
+        }
+      } catch (err: any) {
+        console.error("Additional generation failed:", err);
+        toast.error("Failed to generate additional questions. Please retry.");
+      } finally {
+        setAppending(false);
+      }
+    }
+  };
+
   const generateQuiz = async () => {
     if (!auth.currentUser) return;
     setLoading(true);
+    setCachedQuestions([]); // Clear stale cache
     try {
       let noteContent = "";
 
@@ -66,6 +192,9 @@ export default function MCQ() {
       setSelectedOption(null);
       setIsAnswered(false);
       toast.success(`Synthesized ${genQuestions.length} practice drills from collective intelligence.`);
+
+      // Trigger high-speed background prefetching of next questions immediately
+      prefetchNextQuestions(genQuestions, selectedPeriods);
     } catch (e: any) {
       console.error("AI Generation/Firestore Error:", e);
       let userMsg = "Oops! We couldn't get the quiz ready due to an error.";
@@ -93,7 +222,7 @@ export default function MCQ() {
     const isCorrect = index === questions[currentIndex].correctAnswer;
     if (isCorrect) {
        setScore(s => s + 1);
-       toast.success("YOOO! Correct!", { icon: <Sparkles className="text-gold" /> });
+       toast.success("Correct! Excellent understanding.", { icon: <Sparkles className="text-emerald-500" /> });
     } else {
        toast.error("Not quite! But you're learning!");
     }
@@ -111,11 +240,29 @@ export default function MCQ() {
         timestamp: serverTimestamp()
       });
 
+      // Calculate unit progress ONLY over the last 30 questions to allow score recovery back to 100%
+      let newUnitCorrect = isCorrect ? 1 : 0;
+      let newUnitTotal = 1;
+      let updatedHistory = [isCorrect];
+
+      if (userProfile?.stats?.unitsProgress) {
+        const unitIdStr = String(question.unit);
+        const existingProgress = userProfile.stats.unitsProgress[unitIdStr] || { correct: 0, total: 0, history: [] };
+        const currentHistory = [...(existingProgress.history || [])];
+        currentHistory.push(isCorrect);
+        updatedHistory = currentHistory.slice(-30); // over the last 30 questions only
+        newUnitCorrect = updatedHistory.filter(Boolean).length;
+        newUnitTotal = updatedHistory.length;
+      }
+
       await updateDoc(userRef, {
         'stats.totalQuestions': increment(1),
         'stats.correctQuestions': increment(isCorrect ? 1 : 0),
-        [`stats.unitsProgress.${question.unit}.total`]: increment(1),
-        [`stats.unitsProgress.${question.unit}.correct`]: increment(isCorrect ? 1 : 0),
+        [`stats.unitsProgress.${question.unit}`]: {
+          correct: newUnitCorrect,
+          total: newUnitTotal,
+          history: updatedHistory
+        },
         [`stats.categoriesProgress.${question.category.replace(/ /g, '_')}.total`]: increment(1),
         [`stats.categoriesProgress.${question.category.replace(/ /g, '_')}.correct`]: increment(isCorrect ? 1 : 0),
       });
@@ -159,26 +306,48 @@ export default function MCQ() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[70vh] space-y-10">
+      <div className="flex flex-col items-center justify-center h-[70vh] space-y-10 px-6 max-w-md mx-auto text-center">
         <motion.div 
-          animate={{ scale: [1, 1.1, 1], rotate: [0, -10, 10, 0] }}
-          transition={{ duration: 2, repeat: Infinity }}
+          animate={{ scale: [1, 1.05, 1], rotate: [0, -5, 5, 0] }}
+          transition={{ duration: 3, repeat: Infinity }}
           className="relative"
         >
           <div className="w-24 h-24 rounded-[2.5rem] bg-emerald-500/10 flex items-center justify-center text-emerald-600 shadow-inner">
-            <ClipboardCheck size={40} />
+            <ClipboardCheck size={40} className="text-emerald-500" />
           </div>
           <motion.div 
-            animate={{ y: [0, -20, 0] }}
-            transition={{ duration: 1, repeat: Infinity }}
-            className="absolute -top-6 -right-6 text-emerald-600"
+            animate={{ y: [0, -10, 0] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="absolute -top-3 -right-3 text-emerald-600"
           >
-            <Rocket size={32} />
+            <Rocket size={24} />
           </motion.div>
         </motion.div>
-        <div className="text-center space-y-4">
-          <h3 className="text-3xl font-black tracking-tight text-foreground">Setting up Review...</h3>
-          <p className="text-xs font-black uppercase tracking-widest text-muted-foreground bg-emerald-50!0 border-2 border-emerald-500/10 px-4 py-1.5 rounded-full">Analyzing historical concepts...</p>
+        
+        <div className="space-y-6 w-full">
+          <div className="space-y-2">
+            <h3 className="text-2xl font-black tracking-tight text-foreground italic">{loadingPhase}</h3>
+            <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-500/10 border-2 border-emerald-500/10 px-4 py-1 rounded-full w-fit mx-auto">
+              Analyzing historical concept sets
+            </p>
+          </div>
+
+          <div className="space-y-2 w-full">
+            <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-0.5 shadow-inner border border-border">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${loadingProgress}%` }}
+                transition={{ duration: 0.3 }}
+                className="h-full bg-emerald-500 rounded-full relative shadow-[0_0_12px_rgba(16,185,129,0.3)]"
+              >
+                <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.15)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.15)_50%,rgba(255,255,255,0.15)_75%,transparent_75%,transparent)] bg-[length:1rem_1rem] animate-pulse" />
+              </motion.div>
+            </div>
+            <div className="flex justify-between text-[10px] font-black text-muted-foreground uppercase tracking-wider px-1">
+              <span>Synthesizing...</span>
+              <span>{loadingProgress}%</span>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -266,10 +435,18 @@ export default function MCQ() {
     <div className="space-y-10 pb-12 py-8 px-2 animate-in fade-in duration-700">
       <header className="flex items-end justify-between px-2">
         <div className="space-y-1">
-          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">Question {currentIndex + 1}</h2>
+          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">Question {currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {questions.length}</h2>
           <p className="text-[10px] text-primary font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
         </div>
         <div className="flex items-center gap-3">
+           <button 
+             onClick={addMoreQuestions}
+             disabled={appending}
+             title="Add 5 unique questions to this session"
+             className="w-12 h-12 rounded-2xl bg-emerald-500/5 hover:bg-emerald-500/10 border-2 border-emerald-500/10 flex items-center justify-center text-emerald-600 transition-all active:scale-90 disabled:opacity-50 shrink-0"
+           >
+             {appending ? <RotateCw className="animate-spin" size={20} /> : <Plus size={20} />}
+           </button>
            <div className="text-right pb-1">
               <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
            </div>

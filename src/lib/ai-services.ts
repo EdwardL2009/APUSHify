@@ -68,12 +68,16 @@ export const aiService = {
     return parsed;
   },
 
-  async generateQuestions(noteContent: string, count: number = 3): Promise<Question[]> {
+  async generateQuestions(noteContent: string, count: number = 3, excludeQuestions: string[] = []): Promise<Question[]> {
+    const excludeInstruction = excludeQuestions.length > 0
+      ? `\nCRITICAL: Do NOT generate any of the following questions as they have already been used. Produce completely new, unique questions:\n${excludeQuestions.map(q => "- " + q).join("\n")}`
+      : "";
+
     const result = await callAIApi({
       model: MODELS.pro,
       contents: [{ role: "user", parts: [{ text: `Generate ${count} multiple choice questions for AP US History based on these notes. 
       Include 4 options, the correct answer index (0-3), and an explanation.
-      Also include the unit (1-9) and category (Domestic Policy, Foreign Policy, Acts, Supreme Court Cases, or Other).
+      Also include the unit (1-9) and category (Domestic Policy, Foreign Policy, Acts, Supreme Court Cases, or Other).${excludeInstruction}
       Notes: ${noteContent}` }]}],
       generationConfig: {
         responseMimeType: "application/json",
@@ -99,12 +103,16 @@ export const aiService = {
     return JSON.parse(result.text || "[]");
   },
 
-  async generateFlashcards(noteContent: string): Promise<Partial<Flashcard>[]> {
+  async generateFlashcards(noteContent: string, count: number = 5, excludeFronts: string[] = []): Promise<Partial<Flashcard>[]> {
+    const excludeInstruction = excludeFronts.length > 0
+      ? `\nCRITICAL: Do NOT generate any flashcards containing or testing these concepts/questions as they have already been reviewed. Ensure that both fronts and backs of the generated cards are completely distinct and new:\n${excludeFronts.map(f => "- " + f).join("\n")}`
+      : "";
+
     const result = await callAIApi({
       model: MODELS.flash,
-      contents: [{ role: "user", parts: [{ text: `Generate 5 flashcards for AP US History based on these notes.
+      contents: [{ role: "user", parts: [{ text: `Generate ${count} flashcards for AP US History based on these notes.
       Each card should have a 'front' and a 'back'.
-      Include the unit (1-9) and category.
+      Include the unit (1-9) and category.${excludeInstruction}
       Notes: ${noteContent}` }]}],
       generationConfig: {
         responseMimeType: "application/json",

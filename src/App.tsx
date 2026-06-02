@@ -241,7 +241,7 @@ export default function App() {
     switch (activeTab) {
       case 'home': return <Home userProfile={userProfile} setActiveTab={setActiveTab} />;
       case 'flashcards': return <Flashcards />;
-      case 'mcq': return <MCQ />;
+      case 'mcq': return <MCQ userProfile={userProfile} />;
       case 'progress': return <Progress userProfile={userProfile} />;
       case 'profile': return <Profile userProfile={userProfile} isDark={isDark} toggleTheme={toggleTheme} />;
       default: return <Home userProfile={userProfile} setActiveTab={setActiveTab} />;
@@ -252,7 +252,7 @@ export default function App() {
     <div className="min-h-screen bg-background font-sans selection:bg-primary/20 flex justify-center transition-colors duration-500">
       <div className="w-full max-w-[440px] min-h-screen bg-card relative shadow-[0_0_80px_rgba(0,0,0,0.06)] dark:shadow-none overflow-hidden md:border-x border-border flex flex-col">
         <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-end pointer-events-none">
-           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.5.0</div>
+           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.5.1</div>
         </header>
 
         <AnimatePresence mode="wait">

@@ -119,14 +119,14 @@ export default function Home({
           animate={{ opacity: 1, scale: 1 }}
           transition={{ type: "spring", damping: 15 }}
         >
-          <Card className="modern-card overflow-hidden group border-none bg-card p-10 flex flex-col sm:flex-row items-center justify-between relative text-center sm:text-left gap-8">
+          <Card className="modern-card overflow-hidden group border-none bg-card p-10 flex flex-col items-center justify-between relative text-center gap-8">
             <div className="absolute top-0 right-0 p-8 opacity-5">
               <Rocket size={120} className="-rotate-45" />
             </div>
             
-            <div className="space-y-8 flex-1 relative z-10 w-full flex flex-col items-center sm:items-start">
+            <div className="space-y-8 flex-1 relative z-10 w-full flex flex-col items-center">
               <div className="space-y-3">
-                <div className="flex items-center gap-2 justify-center sm:justify-start">
+                <div className="flex items-center gap-2 justify-center">
                   <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                     <Target size={16} strokeWidth={3} />
                   </div>
@@ -137,7 +137,7 @@ export default function Home({
               <Button 
                 onClick={() => setActiveTab('mcq')}
                 size="lg"
-                className="bg-primary text-white hover:bg-primary/90 font-black uppercase tracking-widest px-10 h-16 rounded-2xl shadow-[0_6px_0_rgba(114,28,36,0.2)] active:translate-y-1 active:shadow-none transition-all w-full sm:w-auto"
+                className="bg-primary text-white hover:bg-primary/90 font-black uppercase tracking-widest px-10 h-16 rounded-2xl shadow-[0_6px_0_rgba(114,28,36,0.2)] active:translate-y-1 active:shadow-none transition-all w-full"
               >
                 Review Unit <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform" size={18} />
               </Button>
@@ -185,14 +185,14 @@ export default function Home({
           whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('mcq')}
-          className="relative group rounded-[2.5rem] p-10 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-72 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
         >
-          <div className="w-24 h-32 rounded-[2rem] bg-rose-500/10 flex items-center justify-center text-rose-500 mb-6 transition-all group-hover:scale-105 shadow-inner">
-             <ClipboardCheck size={48} strokeWidth={2.5} />
+          <div className="w-20 h-20 rounded-[1.5rem] bg-rose-500/10 flex items-center justify-center text-rose-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
+             <ClipboardCheck size={36} strokeWidth={2.5} />
           </div>
-          <div className="space-y-3">
-            <h3 className="text-2xl font-black text-foreground tracking-tight">Practice</h3>
-            <p className="text-[10px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-4 py-1.5 rounded-full border border-border">Test Yourself</p>
+          <div className="space-y-2 flex flex-col items-center">
+            <h3 className="text-xl font-black text-foreground tracking-tight">Practice</h3>
+            <p className="text-[9px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-3 py-1.5 rounded-full border border-border">Test Yourself</p>
           </div>
         </motion.button>
  
@@ -200,14 +200,14 @@ export default function Home({
           whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('flashcards')}
-          className="relative group rounded-[2.5rem] p-10 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-72 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
         >
-          <div className="w-24 h-32 rounded-[2rem] bg-amber-500/10 flex items-center justify-center text-amber-500 mb-6 transition-all group-hover:scale-105 shadow-inner">
-            <Sparkles size={48} strokeWidth={2.5} />
+          <div className="w-20 h-20 rounded-[1.5rem] bg-amber-500/10 flex items-center justify-center text-amber-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
+             <Sparkles size={36} strokeWidth={2.5} />
           </div>
-          <div className="space-y-3">
-            <h3 className="text-2xl font-black text-foreground tracking-tight">Cards</h3>
-            <p className="text-[10px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-4 py-1.5 rounded-full border border-border">Review Concepts</p>
+          <div className="space-y-2 flex flex-col items-center">
+            <h3 className="text-xl font-black text-foreground tracking-tight">Cards</h3>
+            <p className="text-[9px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-3 py-1.5 rounded-full border border-border">Review Concepts</p>
           </div>
         </motion.button>
       </section>

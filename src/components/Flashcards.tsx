@@ -7,7 +7,7 @@ import { DEFAULT_NOTES } from '../lib/default-notes';
 import { persistence } from '../lib/persistence';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Sparkles, RotateCw, Plus, ChevronLeft, ChevronRight, Target, Brain, X } from 'lucide-react';
+import { Sparkles, RotateCw, Plus, ChevronLeft, ChevronRight, Target, Brain, X, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/lib/utils';
@@ -20,14 +20,158 @@ export default function Flashcards() {
   const [loading, setLoading] = useState(false);
   const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
 
+  // Advanced Caching & Dynamic Progress states
+  const [cachedCards, setCachedCards] = useState<FlashcardType[]>([]);
+  const [isPrefetching, setIsPrefetching] = useState(false);
+  const [appending, setAppending] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingPhase, setLoadingPhase] = useState("Initializing deck construction...");
+
   useEffect(() => {
     // Starting fresh - flashcards are completely session-based and reliant on AI generation
     setCards([]);
   }, []);
 
+  // Emulate loading progress bar for flashcard generation
+  useEffect(() => {
+    let timer: any;
+    if (loading) {
+      setLoadingProgress(0);
+      setLoadingPhase("Analyzing AP US History curriculums...");
+      
+      const phases = [
+        { max: 20, msg: "Establishing secure Gemini neural link...", speed: 50 },
+        { max: 45, msg: "Retrieving high-density historical summaries...", speed: 90 },
+        { max: 70, msg: "Condensing thesis arguments into questions...", speed: 110 },
+        { max: 90, msg: "Formulating core conceptual card reviews...", speed: 140 },
+        { max: 98, msg: "Assembling custom flashcard deck matrix...", speed: 300 }
+      ];
+
+      let currentIdx = 0;
+      const intervalF = () => {
+        setLoadingProgress(p => {
+          if (p >= 98) return 98;
+          const currentPhase = phases[currentIdx];
+          if (currentPhase && p >= currentPhase.max && currentIdx < phases.length - 1) {
+            currentIdx++;
+            setLoadingPhase(phases[currentIdx].msg);
+          }
+          return p + 1;
+        });
+        const currentSpeed = phases[currentIdx]?.speed || 100;
+        timer = setTimeout(intervalF, currentSpeed);
+      };
+      timer = setTimeout(intervalF, 40);
+    } else {
+      setLoadingProgress(100);
+    }
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  const prefetchNextCards = async (current: FlashcardType[], periods: string[]) => {
+    if (isPrefetching || !auth.currentUser) return;
+    setIsPrefetching(true);
+    try {
+      console.log("[Background Prefetch] Preloading the next batch of 5 unique flashcards...");
+      let noteContent = "";
+      const activeUnitsStr = periods.map(String);
+      const filteredDefaultNotes = activeUnitsStr.length === 0 
+        ? DEFAULT_NOTES 
+        : DEFAULT_NOTES.filter(n => activeUnitsStr.includes(String(n.unit)));
+      
+      noteContent = filteredDefaultNotes.map(n => n.content).join("\n\n---\n\n");
+      const excludeFronts = current.map(c => c.front);
+
+      const newCardsRaw = await aiService.generateFlashcards(noteContent, 5, excludeFronts);
+      if (newCardsRaw && newCardsRaw.length > 0) {
+        const addedSessionCards: FlashcardType[] = newCardsRaw.map((card, idx) => ({
+          id: `card-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+          front: card.front || '',
+          back: card.back || '',
+          unit: card.unit || '1',
+          category: card.category || 'Other',
+          userId: auth.currentUser!.uid,
+          createdAt: new Date()
+        }));
+        setCachedCards(addedSessionCards);
+        console.log(`[Background Prefetch] Successfully preloaded ${addedSessionCards.length} unique flashcards.`);
+      }
+    } catch (err) {
+      console.warn("[Background Prefetch] Flashcard preloading failed silently:", err);
+    } finally {
+      setIsPrefetching(false);
+    }
+  };
+
+  const addMoreCards = async () => {
+    if (appending) return;
+    setAppending(true);
+
+    // If still prefetching, allow up to 5 seconds to solve
+    if (isPrefetching && cachedCards.length === 0) {
+      let checkCount = 0;
+      while (cachedCards.length === 0 && checkCount < 10) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        checkCount++;
+      }
+    }
+
+    if (cachedCards.length > 0) {
+      const addedCount = cachedCards.length;
+      const combined = [...cards, ...cachedCards];
+      setCards(combined);
+      setCachedCards([]);
+      setAppending(false);
+      toast.success(`Loaded ${addedCount} additional flashcards instantly from high-speed cache!`, {
+        description: `Cards ${combined.length - addedCount + 1} to ${combined.length} are ready.`
+      });
+
+      // Prefetch another custom batch of 5 in the background
+      prefetchNextCards(combined, selectedPeriods);
+    } else {
+      // Offline or live generation fallback
+      try {
+        toast.info("Cache is warming up... Generating 5 new unique flashcards live.");
+        let noteContent = "";
+        const activeUnitsStr = selectedPeriods.map(String);
+        const filteredDefaultNotes = activeUnitsStr.length === 0 
+          ? DEFAULT_NOTES 
+          : DEFAULT_NOTES.filter(n => activeUnitsStr.includes(String(n.unit)));
+        
+        noteContent = filteredDefaultNotes.map(n => n.content).join("\n\n---\n\n");
+        const excludeFronts = cards.map(c => c.front);
+
+        const newCardsRaw = await aiService.generateFlashcards(noteContent, 5, excludeFronts);
+        if (newCardsRaw && newCardsRaw.length > 0) {
+          const addedSessionCards: FlashcardType[] = newCardsRaw.map((card, idx) => ({
+            id: `card-${Date.now()}-${idx}-${Math.random().toString(36).substr(2, 4)}`,
+            front: card.front || '',
+            back: card.back || '',
+            unit: card.unit || '1',
+            category: card.category || 'Other',
+            userId: auth.currentUser!.uid,
+            createdAt: new Date()
+          }));
+          const combined = [...cards, ...addedSessionCards];
+          setCards(combined);
+          toast.success(`Synthesized ${addedSessionCards.length} new unique flashcards.`);
+          prefetchNextCards(combined, selectedPeriods);
+        } else {
+          throw new Error("No additional flashcards were generated.");
+        }
+      } catch (err: any) {
+        console.error("Additional flashcard generation failed:", err);
+        toast.error("Failed to generate additional flashcards. Please retry.");
+      } finally {
+        setAppending(false);
+      }
+    }
+  };
+
   const generateCards = async () => {
     if (!auth.currentUser) return;
     setLoading(true);
+    setCachedCards([]); // Clear stale cache
     try {
       let noteContent = "";
 
@@ -59,12 +203,13 @@ export default function Flashcards() {
         toast.info("Using built-in APUSH master-study summaries to dynamically construct flashcards.", { duration: 4000 });
       }
 
-      const newCards = await aiService.generateFlashcards(noteContent);
-      if (!newCards || newCards.length === 0) {
+      // Query AI to build 5 flashcards initially
+      const newRawCards = await aiService.generateFlashcards(noteContent, 5);
+      if (!newRawCards || newRawCards.length === 0) {
         throw new Error("No flashcards were generated by the AI model.");
       }
       
-      const sessionCards: FlashcardType[] = newCards.map((card, idx) => ({
+      const sessionCards: FlashcardType[] = newRawCards.map((card, idx) => ({
         id: `card-${Date.now()}-${idx}`,
         front: card.front || '',
         back: card.back || '',
@@ -78,6 +223,9 @@ export default function Flashcards() {
       setCurrentIndex(0);
       setIsFlipped(false);
       toast.success(`Synthesized ${sessionCards.length} practice cards from collective intelligence.`);
+
+      // Trigger prefetching of next batch in background immediately
+      prefetchNextCards(sessionCards, selectedPeriods);
     } catch (e: any) {
       console.error("AI Generation/Firestore Error:", e);
       let userMsg = "Oops! We couldn't generate flashcards due to an error.";
@@ -113,26 +261,48 @@ export default function Flashcards() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[70vh] space-y-10">
+      <div className="flex flex-col items-center justify-center h-[70vh] space-y-10 px-6 max-w-md mx-auto text-center">
         <motion.div 
-          animate={{ scale: [1, 1.1, 1], rotate: [0, 10, -10, 0] }}
-          transition={{ duration: 2, repeat: Infinity }}
+          animate={{ scale: [1, 1.05, 1], rotate: [0, -5, 5, 0] }}
+          transition={{ duration: 3, repeat: Infinity }}
           className="relative"
         >
-          <div className="w-24 h-24 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-            <Brain size={40} />
+          <div className="w-24 h-24 rounded-[2.5rem] bg-rose-500/10 flex items-center justify-center text-rose-600 shadow-inner">
+            <Brain size={40} className="text-rose-500" />
           </div>
           <motion.div 
-            animate={{ opacity: [0, 1, 0], scale: [0.5, 1.5, 0.5] }}
+            animate={{ y: [0, -10, 0] }}
             transition={{ duration: 1.5, repeat: Infinity }}
-            className="absolute -top-4 -right-4 text-gold"
+            className="absolute -top-3 -right-3 text-rose-500"
           >
-            <Sparkles size={32} />
+            <Rocket size={24} />
           </motion.div>
         </motion.div>
-        <div className="text-center space-y-4">
-           <h3 className="text-3xl font-black tracking-tight text-foreground">Analyzing...</h3>
-           <p className="text-xs font-black uppercase tracking-widest text-primary bg-primary/5 px-4 py-1.5 rounded-full">Synthesizing key historical concepts...</p>
+        
+        <div className="space-y-6 w-full">
+          <div className="space-y-2">
+            <h3 className="text-2xl font-black tracking-tight text-foreground italic">{loadingPhase}</h3>
+            <p className="text-[10px] font-black uppercase tracking-widest text-rose-600 bg-rose-500/10 border-2 border-rose-500/10 px-4 py-1 rounded-full w-fit mx-auto">
+              Synthesizing historical deck points
+            </p>
+          </div>
+
+          <div className="space-y-2 w-full">
+            <div className="h-4 w-full bg-slate-100 dark:bg-zinc-800 rounded-full overflow-hidden p-0.5 shadow-inner border border-border">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${loadingProgress}%` }}
+                transition={{ duration: 0.3 }}
+                className="h-full bg-rose-500 rounded-full relative shadow-[0_0_12px_rgba(244,63,94,0.3)]"
+              >
+                <div className="absolute inset-0 bg-[linear-gradient(45deg,rgba(255,255,255,0.15)_25%,transparent_25%,transparent_50%,rgba(255,255,255,0.15)_50%,rgba(255,255,255,0.15)_75%,transparent_75%,transparent)] bg-[length:1rem_1rem] animate-pulse" />
+              </motion.div>
+            </div>
+            <div className="flex justify-between text-[10px] font-black text-muted-foreground uppercase tracking-wider px-1">
+              <span>Generating...</span>
+              <span>{loadingProgress}%</span>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -224,11 +394,12 @@ export default function Flashcards() {
         </div>
         <div className="flex items-center gap-3">
           <button 
-             onClick={generateCards}
-             title="Add more cards"
-             className="w-14 h-14 rounded-2xl bg-primary/5 hover:bg-primary/10 border-2 border-primary/10 flex items-center justify-center text-primary transition-all active:scale-90"
+             onClick={addMoreCards}
+             disabled={appending}
+             title="Add 5 unique cards"
+             className="w-14 h-14 rounded-2xl bg-primary/5 hover:bg-primary/10 border-2 border-primary/10 flex items-center justify-center text-primary transition-all active:scale-90 disabled:opacity-50 shrink-0"
           >
-             <Plus size={24} />
+             {appending ? <RotateCw className="animate-spin" size={20} /> : <Plus size={24} />}
           </button>
           <Button
             variant="outline"
