@@ -185,7 +185,7 @@ export default function Home({
           whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('mcq')}
-          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-lg"
         >
           <div className="w-20 h-20 rounded-[1.5rem] bg-rose-500/10 flex items-center justify-center text-rose-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
              <ClipboardCheck size={36} strokeWidth={2.5} />
@@ -200,7 +200,7 @@ export default function Home({
           whileHover={{ scale: 1.02, y: -5 }}
           whileTap={{ scale: 0.98 }}
           onClick={() => setActiveTab('flashcards')}
-          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-xl dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]"
+          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-lg"
         >
           <div className="w-20 h-20 rounded-[1.5rem] bg-amber-500/10 flex items-center justify-center text-amber-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
              <Sparkles size={36} strokeWidth={2.5} />

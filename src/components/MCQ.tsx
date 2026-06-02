@@ -433,33 +433,34 @@ export default function MCQ({ userProfile }: { userProfile?: UserProfile | null 
 
   return (
     <div className="space-y-10 pb-12 py-8 px-2 animate-in fade-in duration-700">
-      <header className="flex items-end justify-between px-2">
-        <div className="space-y-1">
-          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">Question {currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {questions.length}</h2>
-          <p className="text-[10px] text-primary font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-3 py-1 rounded-full inline-block">Practice Session Progress</p>
+      <header className="flex items-start justify-between px-2 gap-4">
+        <div className="space-y-2">
+          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic whitespace-nowrap">Question {currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {questions.length}</h2>
+          <div>
+            <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap">
+              {score} Correct
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-           <button 
-             onClick={addMoreQuestions}
-             disabled={appending}
-             title="Add 5 unique questions to this session"
-             className="w-12 h-12 rounded-2xl bg-emerald-500/5 hover:bg-emerald-500/10 border-2 border-emerald-500/10 flex items-center justify-center text-emerald-600 transition-all active:scale-90 disabled:opacity-50 shrink-0"
-           >
-             {appending ? <RotateCw className="animate-spin" size={20} /> : <Plus size={20} />}
-           </button>
-           <div className="text-right pb-1">
-              <p className="text-sm font-black text-emerald-600 tracking-tight italic bg-emerald-50 rounded-full px-4 py-1 border border-emerald-100 shadow-inner">{score} Correct</p>
-           </div>
-           <Button
-             variant="outline"
-             onClick={() => {
-               setQuestions([]);
-               toast.info("Practice drill exited.");
-             }}
-             className="h-10 px-4 rounded-xl text-xs font-bold border-2 border-primary/20 text-primary hover:bg-primary/5 gap-2 transition-all active:scale-95 flex items-center"
-           >
-             <X size={14} /> Exit
-           </Button>
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <Button
+            variant="outline"
+            onClick={() => {
+              setQuestions([]);
+              toast.info("Practice drill exited.");
+            }}
+            className="h-10 px-4 rounded-xl text-xs font-bold border-2 border-primary/20 text-primary hover:bg-primary/5 gap-2 transition-all active:scale-95 flex items-center"
+          >
+            <X size={14} /> Exit
+          </Button>
+          <button 
+            onClick={addMoreQuestions}
+            disabled={appending}
+            title="Add 5 unique questions to this session"
+            className="w-10 h-10 rounded-xl bg-emerald-500/5 hover:bg-emerald-500/10 border-2 border-emerald-500/10 flex items-center justify-center text-emerald-600 transition-all active:scale-90 disabled:opacity-50 shrink-0"
+          >
+            {appending ? <RotateCw className="animate-spin" size={16} /> : <Plus size={16} />}
+          </button>
         </div>
       </header>
 

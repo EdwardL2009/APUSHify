@@ -20,6 +20,20 @@ export default function Flashcards() {
   const [loading, setLoading] = useState(false);
   const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
 
+  const getReviewingLabel = () => {
+    if (selectedPeriods.length === 0) {
+      return "Reviewing All Periods";
+    }
+    const sorted = [...selectedPeriods].sort((a, b) => parseInt(a) - parseInt(b));
+    if (sorted.length === 1) {
+      return `Reviewing Period ${sorted[0]}`;
+    }
+    if (sorted.length === 2) {
+      return `Reviewing Period ${sorted[0]} + ${sorted[1]}`;
+    }
+    return `Reviewing Period ${sorted.slice(0, -1).join(', ')} + ${sorted[sorted.length - 1]}`;
+  };
+
   // Advanced Caching & Dynamic Progress states
   const [cachedCards, setCachedCards] = useState<FlashcardType[]>([]);
   const [isPrefetching, setIsPrefetching] = useState(false);
@@ -387,30 +401,55 @@ export default function Flashcards() {
 
   return (
     <div className="space-y-12 pb-12 py-8 px-2 animate-in fade-in duration-700">
-      <header className="flex items-center justify-between border-b-2 border-border dark:border-border/50 pb-8 px-2">
-        <div className="space-y-1">
-          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic">{currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {cards.length}</h2>
-          <p className="text-[10px] text-primary font-black uppercase tracking-widest bg-primary/5 px-2 py-0.5 rounded-full inline-block">Review Session Active</p>
+      <header className="flex items-start justify-between border-b-2 border-border dark:border-border/50 pb-8 px-2 gap-4 relative overflow-hidden">
+        {/* Decorative ambient glow background */}
+        <div className="absolute top-0 left-12 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
+        
+        {/* Subtle decorative dot pattern graphic inside the empty space */}
+        <div className="absolute right-28 top-1/2 -translate-y-1/2 w-28 h-10 opacity-35 pointer-events-none hidden md:block">
+          <svg className="w-full h-full text-primary/25" fill="currentColor">
+            <pattern id="dot-pattern-flash" x="0" y="0" width="10" height="10" patternUnits="userSpaceOnUse">
+              <circle cx="2" cy="2" r="1.5" />
+            </pattern>
+            <rect width="100%" height="100%" fill="url(#dot-pattern-flash)" />
+          </svg>
         </div>
-        <div className="flex items-center gap-3">
-          <button 
-             onClick={addMoreCards}
-             disabled={appending}
-             title="Add 5 unique cards"
-             className="w-14 h-14 rounded-2xl bg-primary/5 hover:bg-primary/10 border-2 border-primary/10 flex items-center justify-center text-primary transition-all active:scale-90 disabled:opacity-50 shrink-0"
-          >
-             {appending ? <RotateCw className="animate-spin" size={20} /> : <Plus size={24} />}
-          </button>
+
+        <div className="space-y-3 relative z-10">
+          {/* Selected Period indicator */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/80 font-mono bg-muted px-2.5 py-1 rounded-md border border-border">
+              {getReviewingLabel()}
+            </span>
+            <div className="flex gap-1 ml-1 self-center justify-center">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/20" />
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/45 animate-pulse" />
+            </div>
+          </div>
+          
+          <h2 className="text-4xl font-black text-primary tracking-tighter leading-none italic whitespace-nowrap">
+            Flashcards {currentIndex + 1} <span className="text-slate-300 dark:text-zinc-700">/</span> {cards.length}
+          </h2>
+        </div>
+        <div className="flex flex-col items-end gap-2 shrink-0 relative z-10">
           <Button
             variant="outline"
             onClick={() => {
               setCards([]);
               toast.info("Flashcards session exited.");
             }}
-            className="h-14 px-5 rounded-2xl text-xs font-black uppercase tracking-widest border-2 border-primary/20 text-primary hover:bg-primary/5 gap-2 transition-all active:scale-95 flex items-center"
+            className="h-10 px-4 rounded-xl text-xs font-bold border-2 border-primary/20 text-primary hover:bg-primary/5 gap-2 transition-all active:scale-95 flex items-center"
           >
             <X size={14} /> Exit
           </Button>
+          <button 
+             onClick={addMoreCards}
+             disabled={appending}
+             title="Add 5 unique cards"
+             className="w-10 h-10 rounded-xl bg-primary/5 hover:bg-primary/10 border-2 border-primary/10 flex items-center justify-center text-primary transition-all active:scale-90 disabled:opacity-50 shrink-0"
+          >
+             {appending ? <RotateCw className="animate-spin" size={16} /> : <Plus size={16} />}
+          </button>
         </div>
       </header>
 

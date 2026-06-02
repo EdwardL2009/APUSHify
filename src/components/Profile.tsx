@@ -156,16 +156,16 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
     {
       title: "App Settings",
       items: [
-        { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: () => { setTempSchool(userProfile?.school || ''); setIsSchoolModalOpen(true); }, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
-        { icon: isDark ? Sun : Moon, label: "Appearance", sub: isDark ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/20" },
-        { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: "bg-indigo-50 dark:bg-indigo-950/20" },
+        { icon: GraduationCap, label: "My School", sub: userProfile?.school || "Not set", action: () => { setTempSchool(userProfile?.school || ''); setIsSchoolModalOpen(true); }, color: "text-emerald-500", bg: isDark ? "bg-emerald-950/20" : "bg-white shadow-[0_4px_12px_rgba(0,0,0,0.05)]" },
+        { icon: isDark ? Sun : Moon, label: "Appearance", sub: isDark ? "Light Theme" : "Dark Theme", action: toggleTheme, color: "text-amber-500", bg: isDark ? "bg-amber-950/20" : "bg-white shadow-[0_4px_12px_rgba(0,0,0,0.05)]" },
+        { icon: Settings, label: "My Preferences", sub: "Adjust your experience", action: () => showActionNotImplemented("Preferences"), color: "text-indigo-500", bg: isDark ? "bg-indigo-950/20" : "bg-white shadow-[0_4px_12px_rgba(0,0,0,0.05)]" },
       ]
     },
     {
       title: "My Account",
       items: [
-        { icon: Mail, label: "My Email", sub: userProfile?.email || "No email", action: () => showActionNotImplemented("Email Settings"), color: "text-rose-500", bg: "bg-rose-50 dark:bg-rose-950/20" },
-        { icon: Shield, label: "Privacy", sub: "Privacy & Rules", action: () => showActionNotImplemented("Privacy Controls"), color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/20" },
+        { icon: Mail, label: "My Email", sub: userProfile?.email || "No email", action: () => showActionNotImplemented("Email Settings"), color: "text-rose-500", bg: isDark ? "bg-rose-950/20" : "bg-white shadow-[0_4px_12px_rgba(0,0,0,0.05)]" },
+        { icon: Shield, label: "Privacy", sub: "Privacy & Rules", action: () => showActionNotImplemented("Privacy Controls"), color: "text-emerald-500", bg: isDark ? "bg-emerald-950/20" : "bg-white shadow-[0_4px_12px_rgba(0,0,0,0.05)]" },
       ]
     }
   ];
@@ -377,7 +377,7 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
 
       <footer className="text-center pt-8 space-y-4 pb-4 relative z-10 border-t-2 border-border dark:border-border/50">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-muted-foreground/30 tracking-[0.5em]">APUSHify • Version 0.5.0</p>
+          <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-muted-foreground/30 tracking-[0.5em]">APUSHify • Version 0.5.2</p>
       </footer>
 
       <AnimatePresence>
