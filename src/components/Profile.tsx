@@ -377,7 +377,7 @@ export default function Profile({ userProfile, isDark, toggleTheme }: { userProf
 
       <footer className="text-center pt-8 space-y-4 pb-4 relative z-10 border-t-2 border-border dark:border-border/50">
           <Logo size="sm" showText={false} className="mx-auto grayscale opacity-20 invert dark:invert-0" />
-          <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-muted-foreground/30 tracking-[0.5em]">APUSHify • Version 0.5.2</p>
+          <p className="text-[10px] font-bold uppercase text-slate-400 dark:text-muted-foreground/30 tracking-[0.5em]">APUSHify • Version 0.5.3</p>
       </footer>
 
       <AnimatePresence>

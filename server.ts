@@ -10,24 +10,43 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-let aiClient: GoogleGenAI | null = null;
+interface AIClientConfig {
+  client: GoogleGenAI;
+  label: string;
+}
 
-function getAI(): GoogleGenAI {
-  if (!aiClient) {
-    const key = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
-    if (!key) {
-      throw new Error("GEMINI_API_KEY is not defined. Please configure it in your Secrets panel.");
-    }
-    aiClient = new GoogleGenAI({
-      apiKey: key,
+let cachedAIClients: AIClientConfig[] | null = null;
+
+function getAIClients(): AIClientConfig[] {
+  if (cachedAIClients) return cachedAIClients;
+
+  const keyConfigs = [
+    { key: process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY, label: "Primary Key" },
+    { key: process.env.GEMINI_API_KEY_BACKUP_1, label: "Backup Key 1" },
+    { key: process.env.GEMINI_API_KEY_BACKUP_2, label: "Backup Key 2" },
+    { key: process.env.GEMINI_API_KEY_BACKUP_3, label: "Backup Key 3" },
+    { key: process.env.GEMINI_API_KEY_BACKUP_4, label: "Backup Key 4" },
+  ];
+
+  const validConfigs = keyConfigs.filter(item => !!item.key);
+
+  if (validConfigs.length === 0) {
+    throw new Error("No Gemini API keys found. Please configure GEMINI_API_KEY in your Secrets panel.");
+  }
+
+  cachedAIClients = validConfigs.map(item => ({
+    client: new GoogleGenAI({
+      apiKey: item.key!,
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
         }
       }
-    });
-  }
-  return aiClient;
+    }),
+    label: item.label
+  }));
+
+  return cachedAIClients;
 }
 
 async function startServer() {
@@ -41,10 +60,9 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
-  // Proxy endpoint for Gemini to avoid exposing API keys and handle logic server-side
+  // Proxy endpoint for Gemini to avoid exposing API keys and handle logic server-side with backup key rotation
   app.post("/api/ai/generate", async (req, res) => {
     try {
-      const ai = getAI();
       const { model: modelName, contents, generationConfig } = req.body;
       
       // Determine the initial model requested or fallback defaults
@@ -60,58 +78,81 @@ async function startServer() {
       let success = false;
       let lastError: any = null;
 
-      for (const currentModel of uniqueModels) {
-        let retries = 3;
-        let delay = 1000;
+      // Obtain list of active API clients (primary + backups)
+      const clients = getAIClients();
 
-        while (retries > 0) {
-          try {
-            console.log(`[Proxy] Attempting synthesis with ${currentModel} (${retries - 1} retries left)`);
-            const response = await ai.models.generateContent({
-              model: currentModel,
-              contents,
-              config: {
-                responseMimeType: generationConfig?.responseMimeType,
-                responseSchema: generationConfig?.responseSchema,
+      // Iterate through keys sequentially. If rate limits are hit on one key, we rotate to the next key.
+      for (const clientItem of clients) {
+        console.log(`[Proxy] Attempting synthesis with ${clientItem.label}...`);
+        
+        for (const currentModel of uniqueModels) {
+          let retries = 2; // Retry on transient network issues
+          let delay = 1000;
+
+          while (retries > 0) {
+            try {
+              console.log(`[Proxy] [${clientItem.label}] querying model ${currentModel}`);
+              const response = await clientItem.client.models.generateContent({
+                model: currentModel,
+                contents,
+                config: {
+                  responseMimeType: generationConfig?.responseMimeType,
+                  responseSchema: generationConfig?.responseSchema,
+                }
+              });
+
+              if (response && response.text) {
+                responseText = response.text;
+                success = true;
+                break;
               }
-            });
+              throw new Error("Received empty response text from Gemini API.");
+            } catch (err: any) {
+              lastError = err;
+              const errMsg = String(err.message || err);
+              console.warn(`[Proxy] [${clientItem.label}] [${currentModel}] failed: ${errMsg}`);
 
-            if (response && response.text) {
-              responseText = response.text;
-              success = true;
-              break;
+              const isRateLimit = errMsg.includes("429") || 
+                                  errMsg.includes("RESOURCE_EXHAUSTED") || 
+                                  errMsg.toLowerCase().includes("quota") ||
+                                  errMsg.toLowerCase().includes("limit reached") ||
+                                  errMsg.toLowerCase().includes("rate limit") ||
+                                  errMsg.toLowerCase().includes("too many requests");
+
+              const isTransient = errMsg.includes("503") || 
+                                  errMsg.includes("UNAVAILABLE") || 
+                                  errMsg.toLowerCase().includes("high demand") ||
+                                  errMsg.toLowerCase().includes("temporary");
+
+              if (isRateLimit) {
+                console.warn(`[Proxy] Detected rate-limit / quota exhausted error on ${clientItem.label}. Failover to next key.`);
+                retries = 0; // stop retries for this key
+                break; // break out of model loop to try next key in outer loop
+              } else if (isTransient && retries > 1) {
+                retries--;
+                console.log(`[Proxy] Transient service error on ${clientItem.label}. Retrying in ${delay}ms...`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+                delay *= 2;
+              } else {
+                retries = 0;
+                break; // try next model or next key
+              }
             }
-            throw new Error("Received empty response text from Gemini API.");
-          } catch (err: any) {
-            lastError = err;
-            const errMsg = String(err.message || err);
-            console.warn(`[Proxy] Model ${currentModel} failed: ${errMsg}`);
+          }
 
-            const isTransient = errMsg.includes("503") || 
-                                errMsg.includes("UNAVAILABLE") || 
-                                errMsg.includes("429") || 
-                                errMsg.includes("RESOURCE_EXHAUSTED") ||
-                                errMsg.includes("high demand") ||
-                                errMsg.includes("temporary");
-
-            if (isTransient && retries > 1) {
-              retries--;
-              console.log(`[Proxy] Transient error. Retrying in ${delay}ms...`);
-              await new Promise(resolve => setTimeout(resolve, delay));
-              delay *= 2;
-            } else {
-              break; // Try next model fallback
-            }
+          if (success) {
+            break;
           }
         }
 
         if (success) {
+          console.log(`[Proxy] Successfully generated content using ${clientItem.label}`);
           break;
         }
       }
 
       if (!success) {
-        throw lastError || new Error("All AI translation/generation attempts failed due to rate-limiting or provider load.");
+        throw lastError || new Error("All configured API keys and fallback models failed due to persistent rate limits or system loads.");
       }
 
       res.json({ text: responseText });

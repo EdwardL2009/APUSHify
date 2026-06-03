@@ -295,7 +295,7 @@ export default function Flashcards() {
         
         <div className="space-y-6 w-full">
           <div className="space-y-2">
-            <h3 className="text-2xl font-black tracking-tight text-foreground italic">{loadingPhase}</h3>
+            <h3 className="text-base font-bold tracking-tight text-foreground">{loadingPhase}</h3>
             <p className="text-[10px] font-black uppercase tracking-widest text-rose-600 bg-rose-500/10 border-2 border-rose-500/10 px-4 py-1 rounded-full w-fit mx-auto">
               Synthesizing historical deck points
             </p>
@@ -473,7 +473,7 @@ export default function Flashcards() {
                   {currentCard.category}
                 </span>
               </div>
-                  <h3 className="text-4xl font-black text-foreground leading-[1.1] tracking-tight italic">
+                  <h3 className="text-2xl font-bold text-foreground leading-[1.1] tracking-tight">
                     {currentCard.front}
                   </h3>
               <div className="flex items-center text-primary text-[10px] font-black uppercase tracking-widest bg-primary/5 px-6 py-3 rounded-full absolute bottom-12 group-hover:scale-110 transition-transform shadow-inner">
@@ -494,8 +494,8 @@ export default function Flashcards() {
                  <Sparkles size={100} className="opacity-10 absolute -bottom-10 -right-10 -rotate-12 text-black" />
               </div>
               <div className="text-[11px] font-black text-black uppercase tracking-[0.3em] bg-white/20 px-4 py-1.5 rounded-full inline-block">The Big Idea</div>
-              <p className="text-[22px] font-black text-black leading-relaxed italic tracking-tight">
-                "{currentCard.back}"
+              <p className="text-lg font-bold text-black leading-relaxed tracking-normal">
+                {currentCard.back}
               </p>
               <div className="pt-6 relative z-10">
                  <Logo size="sm" showText={false} theme="dark" className="opacity-40" />

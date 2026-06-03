@@ -222,13 +222,11 @@ export default function Home({
           <span className="text-[9px] font-black text-primary uppercase bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20 tracking-widest whitespace-nowrap">9 Units to Master</span>
         </div>
         <div className="grid grid-cols-3 gap-4 justify-items-center">
-          {APUSH_UNITS.map((unit, idx) => (
+          {APUSH_UNITS.map((unit) => (
             <motion.button 
               key={unit.id}
-              initial={{ opacity: 0, scale: 0.8 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.05 }}
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => setActiveTab('mcq')}
               className={cn(
                 "aspect-square w-full rounded-[2rem] flex flex-col items-center justify-center transition-all duration-300 border-4 relative overflow-hidden group shadow-lg active:scale-95",

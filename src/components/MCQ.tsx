@@ -326,7 +326,7 @@ export default function MCQ({ userProfile }: { userProfile?: UserProfile | null 
         
         <div className="space-y-6 w-full">
           <div className="space-y-2">
-            <h3 className="text-2xl font-black tracking-tight text-foreground italic">{loadingPhase}</h3>
+            <h3 className="text-base font-bold tracking-tight text-foreground">{loadingPhase}</h3>
             <p className="text-[10px] font-black uppercase tracking-widest text-emerald-600 bg-emerald-500/10 border-2 border-emerald-500/10 px-4 py-1 rounded-full w-fit mx-auto">
               Analyzing historical concept sets
             </p>
@@ -491,7 +491,7 @@ export default function MCQ({ userProfile }: { userProfile?: UserProfile | null 
                 {currentQ.category}
               </span>
             </div>
-            <h3 className="text-3xl font-black leading-[1.2] text-foreground tracking-tight italic">
+            <h3 className="text-xl font-bold leading-[1.2] text-foreground tracking-tight">
               {currentQ.text}
             </h3>
           </div>
@@ -507,14 +507,14 @@ export default function MCQ({ userProfile }: { userProfile?: UserProfile | null 
                   disabled={isAnswered}
                   onClick={() => handleAnswer(idx)}
                   className={cn(
-                    "w-full p-10 rounded-[2.5rem] text-left text-lg transition-all duration-300 border-4 flex items-center justify-between group relative overflow-hidden",
+                    "w-full p-10 rounded-[2.5rem] text-left text-sm transition-all duration-300 border-4 flex items-center justify-between group relative overflow-hidden",
                     !isAnswered && "bg-white dark:bg-card border-border dark:border-border/50 hover:border-emerald-500/20 active:scale-95 shadow-xl",
-                    isAnswered && isCorrect && "border-emerald-500 bg-emerald-500/5 text-emerald-700 font-black shadow-[0_0_20px_rgba(16,185,129,0.2)]",
-                    isAnswered && isSelected && !isCorrect && "border-primary bg-primary/5 text-primary font-black",
+                    isAnswered && isCorrect && "border-emerald-500 bg-emerald-500/5 text-emerald-700 font-bold shadow-[0_0_20px_rgba(16,185,129,0.2)]",
+                    isAnswered && isSelected && !isCorrect && "border-primary bg-primary/5 text-primary font-bold",
                     isAnswered && !isCorrect && !isSelected && "border-transparent opacity-40 grayscale scale-95"
                   )}
                 >
-                  <span className="font-black italic pr-8 tracking-tight">{option}</span>
+                  <span className="font-normal pr-8 tracking-tight text-foreground">{option}</span>
                   <div className="flex items-center gap-3 shrink-0">
                     <AnimatePresence>
                       {isAnswered && isCorrect && (

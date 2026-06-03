@@ -1,5 +1,4 @@
 import { Question, Flashcard } from '../types';
-import { FALLBACK_QUESTIONS, FALLBACK_FLASHCARDS } from './fallback-data';
 import { toast } from 'sonner';
 
 // Manual Schema Definition to prevent module resolution errors as requested
@@ -133,37 +132,11 @@ export const aiService = {
 
       return JSON.parse(result.text || "[]");
     } catch (err: any) {
-      console.warn("Quiz API failed with rate limits. Switching to local fallback questions.", err);
-      toast.info("Gemini API daily limit reached. Loaded verified questions from our high-speed local academic engine!", {
-        duration: 5000
+      console.error("Quiz API generation failed (limit/load issues):", err);
+      toast.error("API rate limit reached. All primary and backup Gemini keys exhausted.", {
+        description: "Please configure additional active backup keys or try again soon."
       });
-
-      // Filter local questions matching the requested units in noteContent
-      const activeUnits: string[] = [];
-      for (let i = 1; i <= 9; i++) {
-        if (noteContent.includes(`unit":"${i}"`) || noteContent.includes(`unit: "${i}"`) || noteContent.toLowerCase().includes(`period ${i}`) || noteContent.toLowerCase().includes(`unit ${i}`)) {
-          activeUnits.push(String(i));
-        }
-      }
-
-      let candidates = FALLBACK_QUESTIONS;
-      if (activeUnits.length > 0) {
-        candidates = FALLBACK_QUESTIONS.filter(q => activeUnits.includes(String(q.unit)));
-      }
-      
-      // Secondary filter by excluded questions
-      if (excludeQuestions.length > 0) {
-        candidates = candidates.filter(q => !excludeQuestions.includes(q.text));
-      }
-
-      // If everything was excluded, reset candidates
-      if (candidates.length === 0) {
-        candidates = FALLBACK_QUESTIONS;
-      }
-
-      // Shuffle and pick
-      const shuffled = [...candidates].sort(() => 0.5 - Math.random());
-      return shuffled.slice(0, count);
+      throw err;
     }
   },
 
@@ -199,36 +172,11 @@ export const aiService = {
 
       return JSON.parse(result.text || "[]");
     } catch (err: any) {
-      console.warn("Flashcards API failed with rate limits. Switching to local fallback deck.", err);
-      toast.info("Gemini API daily limit reached. Reverting to verified offline high-speed deck!", {
-        duration: 5000
+      console.error("Flashcard API generation failed (limit/load issues):", err);
+      toast.error("API rate limit reached. All primary and backup Gemini keys exhausted.", {
+        description: "Please configure additional active backup keys or try again soon."
       });
-
-      // Filter local flashcards matching the requested units in noteContent
-      const activeUnits: string[] = [];
-      for (let i = 1; i <= 9; i++) {
-        if (noteContent.includes(`unit":"${i}"`) || noteContent.includes(`unit: "${i}"`) || noteContent.toLowerCase().includes(`period ${i}`) || noteContent.toLowerCase().includes(`unit ${i}`)) {
-          activeUnits.push(String(i));
-        }
-      }
-
-      let candidates = FALLBACK_FLASHCARDS;
-      if (activeUnits.length > 0) {
-        candidates = FALLBACK_FLASHCARDS.filter(fc => activeUnits.includes(String(fc.unit)));
-      }
-
-      // Filter by excluded fronts
-      if (excludeFronts.length > 0) {
-        candidates = candidates.filter(fc => !excludeFronts.includes(fc.front));
-      }
-
-      if (candidates.length === 0) {
-        candidates = FALLBACK_FLASHCARDS;
-      }
-
-      // Shuffle and pick
-      const shuffled = [...candidates].sort(() => 0.5 - Math.random());
-      return shuffled.slice(0, count);
+      throw err;
     }
   },
 
