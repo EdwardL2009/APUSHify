@@ -1,244 +1,300 @@
-import { useState, useEffect, useMemo } from 'react';
-import { db, auth, handleFirestoreError, OperationType } from '../lib/firebase';
-import { collection, query, orderBy, onSnapshot, deleteDoc, doc, limit } from 'firebase/firestore';
-import { UserProfile, APUSH_UNITS } from '../types';
-import { persistence } from '../lib/persistence';
-import { motion, AnimatePresence } from 'motion/react';
-import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Target, ArrowRight, Sparkles, BookOpen, Rocket, ClipboardCheck } from 'lucide-react';
-import { toast } from 'sonner';
+import { useMemo } from 'react';
+import { motion } from 'motion/react';
+import {
+  ArrowRight,
+  ClipboardCheck,
+  Layers,
+  Sparkles,
+  Target,
+  CheckCircle2,
+  Flame,
+} from 'lucide-react';
+import { APUSH_UNITS, AppTab, UserProfile } from '../types';
 import { cn } from '../lib/utils';
+import { haptics } from '../lib/haptics';
+import { GlassButton, GlassCardButton, GlassPanel, ProgressRing } from './ui/glass';
 import Logo from './Logo';
 
-function ProgressCircle({ 
-  percentage, 
-  size = 64, 
-  strokeWidth = 6, 
-  primaryClass = "text-primary", 
-  secondaryClass = "text-neutral-100 dark:text-zinc-800" 
-}: { 
-  percentage: number; 
-  size?: number; 
-  strokeWidth?: number; 
-  primaryClass?: string; 
-  secondaryClass?: string; 
-}) {
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percentage)) / 100) * circumference;
-
-  return (
-    <svg width={size} height={size} className="transform -rotate-90 select-none">
-      {/* Background ring */}
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="transparent"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        className={secondaryClass}
-      />
-      {/* Progress ring */}
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={radius}
-        fill="transparent"
-        stroke="currentColor"
-        strokeWidth={strokeWidth}
-        strokeDasharray={circumference}
-        strokeDashoffset={strokeDashoffset}
-        strokeLinecap="round"
-        className={cn("transition-all duration-700 ease-out", primaryClass)}
-      />
-    </svg>
-  );
+interface HomeProps {
+  userProfile: UserProfile | null;
+  setActiveTab: (tab: AppTab) => void;
+  onJumpToUnitPractice: (unitId: string) => void;
 }
 
-export default function Home({ 
-  userProfile, 
-  setActiveTab 
-}: { 
-  userProfile: UserProfile | null;
-  setActiveTab: (tab: string) => void;
-}) {
-  const lastUnitData = useMemo(() => {
-    if (!userProfile?.stats?.unitsProgress) return null;
-    const units = Object.entries(userProfile.stats.unitsProgress)
-      .filter(([, data]) => data.total > 0)
+export default function Home({
+  userProfile,
+  setActiveTab,
+  onJumpToUnitPractice,
+}: HomeProps) {
+  const firstName = userProfile?.name?.split(' ')[0] || 'Scholar';
+  const streak = userProfile?.streak ?? 0;
+
+  // Unit the user has practiced most (highest total attempts)
+  const nextReviewUnit = useMemo(() => {
+    const progress = userProfile?.stats?.unitsProgress;
+    if (!progress) return null;
+
+    const practiced = Object.entries(progress)
+      .filter(([, data]) => data && data.total > 0)
       .sort((a, b) => b[1].total - a[1].total);
-    if (units.length === 0) return null;
-    const [id, data] = units[0];
+
+    if (practiced.length === 0) return null;
+
+    const [unitId, data] = practiced[0];
+    const meta = APUSH_UNITS.find((u) => u.id === unitId);
     const percentage = Math.round((data.correct / data.total) * 100);
+
     return {
-      id,
+      id: unitId,
+      meta,
       percentage,
-      chartData: [
-        { name: 'Correct', value: percentage },
-        { name: 'Remaining', value: 100 - percentage }
-      ]
+      total: data.total,
     };
   }, [userProfile]);
 
-  const firstName = userProfile?.name?.split(' ')[0] || 'Friend';
+  const practicedCount = useMemo(() => {
+    const progress = userProfile?.stats?.unitsProgress;
+    if (!progress) return 0;
+    return APUSH_UNITS.filter((u) => (progress[u.id]?.total ?? 0) > 0).length;
+  }, [userProfile]);
 
   return (
-    <div className="space-y-12 pb-6 px-2 pt-4">
-      {/* Playful Header */}
-      <header className="flex items-center justify-between">
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="space-y-4"
-        >
+    <div className="space-y-6 sm:space-y-8">
+      {/* Greeting Header */}
+      <header className="flex items-center justify-between gap-4">
+        <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-3xl font-black text-primary tracking-tight">
-              Hey, {firstName}! 
-            </h2>
-            <motion.span 
-              animate={{ rotate: [0, 20, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-              className="text-3xl"
-            >
+            <h1 className="text-2xl sm:text-4xl font-heading font-black text-foreground tracking-tight">
+              Hey, {firstName}!
+            </h1>
+            <span className="text-2xl sm:text-3xl" aria-hidden="true">
               👋
-            </motion.span>
+            </span>
           </div>
-          <p className="text-xs text-primary font-black uppercase tracking-widest bg-primary/5 dark:bg-muted px-4 py-1.5 rounded-full w-fit">
-            Ready for a quick review?
+          <p className="text-xs sm:text-sm font-medium text-muted-foreground">
+            {userProfile?.school
+              ? `${userProfile.school} • ${practicedCount}/9 units practiced`
+              : `${practicedCount}/9 APUSH units practiced`}
           </p>
-        </motion.div>
-        <Logo size="sm" showText={false} className="hover:rotate-12 transition-transform" />
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <div className="lg:hidden liquid-glass-subtle px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-bold text-foreground">
+            <Flame size={14} className="text-amber-500" />
+            <span>{streak}d</span>
+          </div>
+          <div className="lg:hidden">
+            <Logo size="sm" showText={false} />
+          </div>
+        </div>
       </header>
 
-      {/* Hero: Jump Back In */}
-      {lastUnitData ? (
+      {/* Hero + Quick Links Adaptive Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Next Review Summary or Welcome Prompt */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ type: "spring", damping: 15 }}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="lg:col-span-7"
         >
-          <Card className="modern-card overflow-hidden group border-none bg-card p-10 flex flex-col items-center justify-between relative text-center gap-8">
-            <div className="absolute top-0 right-0 p-8 opacity-5">
-              <Rocket size={120} className="-rotate-45" />
-            </div>
-            
-            <div className="space-y-8 flex-1 relative z-10 w-full flex flex-col items-center">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 justify-center">
-                  <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                    <Target size={16} strokeWidth={3} />
-                  </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-primary leading-none">Your Next Review</span>
+          {nextReviewUnit ? (
+            <GlassPanel className="p-6 sm:p-8 h-full flex flex-col sm:flex-row items-center justify-between gap-6 relative overflow-hidden">
+              <div className="space-y-4 text-center sm:text-left flex-1">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/12 dark:bg-white/14 text-primary dark:text-rose-200 text-[11px] font-bold uppercase tracking-wider">
+                  <Target size={13} /> Next Review
                 </div>
-                <h3 className="text-4xl font-black text-primary tracking-tighter">Period {lastUnitData.id}</h3>
+                <div className="space-y-1">
+                  <h2 className="text-2xl sm:text-3xl font-heading font-black text-foreground">
+                    {nextReviewUnit.meta?.title || `Unit ${nextReviewUnit.id}`}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">
+                    Your most-practiced unit ({nextReviewUnit.total} recent{' '}
+                    {nextReviewUnit.total === 1 ? 'question' : 'questions'})
+                  </p>
+                </div>
+                <div className="pt-1">
+                  <GlassButton
+                    size="lg"
+                    onClick={() => {
+                      haptics.medium();
+                      onJumpToUnitPractice(nextReviewUnit.id);
+                    }}
+                    className="w-full sm:w-auto"
+                  >
+                    Practice Unit {nextReviewUnit.id}
+                    <ArrowRight size={17} />
+                  </GlassButton>
+                </div>
               </div>
-              <Button 
-                onClick={() => setActiveTab('mcq')}
-                size="lg"
-                className="bg-primary text-white hover:bg-primary/90 font-black uppercase tracking-widest px-10 h-16 rounded-2xl shadow-[0_6px_0_rgba(114,28,36,0.2)] active:translate-y-1 active:shadow-none transition-all w-full"
-              >
-                Review Unit <ArrowRight className="ml-2 group-hover:translate-x-2 transition-transform" size={18} />
-              </Button>
-            </div>
-            
-            <div className="relative w-40 h-40 shrink-0 flex items-center justify-center scale-110">
-              <ProgressCircle 
-                percentage={lastUnitData.percentage} 
-                size={130} 
-                strokeWidth={12} 
-                primaryClass="text-primary" 
-                secondaryClass="text-zinc-100 dark:text-zinc-800" 
-              />
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-black text-foreground leading-none">{lastUnitData.percentage}%</span>
-                <span className="text-[9px] font-black text-primary uppercase tracking-widest mt-1">Mastery</span>
+
+              <div className="shrink-0">
+                <ProgressRing
+                  percentage={nextReviewUnit.percentage}
+                  size={112}
+                  strokeWidth={10}
+                  colorClass="text-primary"
+                  label="Accuracy"
+                />
               </div>
-            </div>
-          </Card>
-        </motion.div>
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          whileHover={{ scale: 1.01 }}
-          animate={{ opacity: 1, scale: 1 }}
-          onClick={() => setActiveTab('mcq')}
-          className="modern-card p-12 bg-primary text-white cursor-pointer group relative overflow-hidden text-center flex flex-col items-center justify-center min-h-[300px] border-none shadow-[0_20px_50px_rgba(156,46,58,0.3)]"
-        >
-          <div className="absolute -left-10 -bottom-10 opacity-10">
-             <BookOpen size={200} />
-          </div>
-          <div className="relative z-10 space-y-6 flex flex-col items-center">
-            <h3 className="text-5xl font-black uppercase tracking-tighter leading-none italic">Let's Dive In!</h3>
-            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">Start your first review session today</p>
-            <Button size="lg" className="bg-white text-primary hover:bg-slate-100 uppercase tracking-widest font-black h-20 px-12 rounded-[2rem] shadow-2xl flex items-center justify-center transition-transform active:scale-95">
-              Start Session
-            </Button>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Fun Selection Grid */}
-      <section className="grid grid-cols-2 gap-6 w-full">
-        <motion.button 
-          whileHover={{ scale: 1.02, y: -5 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => setActiveTab('mcq')}
-          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-lg"
-        >
-          <div className="w-20 h-20 rounded-[1.5rem] bg-rose-500/10 flex items-center justify-center text-rose-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
-             <ClipboardCheck size={36} strokeWidth={2.5} />
-          </div>
-          <div className="space-y-2 flex flex-col items-center">
-            <h3 className="text-xl font-black text-foreground tracking-tight">Practice</h3>
-            <p className="text-[9px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-3 py-1.5 rounded-full border border-border">Test Yourself</p>
-          </div>
-        </motion.button>
- 
-        <motion.button 
-          whileHover={{ scale: 1.02, y: -5 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => setActiveTab('flashcards')}
-          className="relative group rounded-[2.5rem] p-6 text-center border-2 border-border dark:border-4 bg-card transition-all flex flex-col items-center justify-center h-64 shadow-lg"
-        >
-          <div className="w-20 h-20 rounded-[1.5rem] bg-amber-500/10 flex items-center justify-center text-amber-500 mb-4 transition-all group-hover:scale-105 shadow-inner shrink-0">
-             <Sparkles size={36} strokeWidth={2.5} />
-          </div>
-          <div className="space-y-2 flex flex-col items-center">
-            <h3 className="text-xl font-black text-foreground tracking-tight">Cards</h3>
-            <p className="text-[9px] text-foreground font-black uppercase tracking-widest bg-muted/80 dark:bg-white/10 px-3 py-1.5 rounded-full border border-border">Review Concepts</p>
-          </div>
-        </motion.button>
-      </section>
-
-      {/* Curriculum Roadmap */}
-      <section className="space-y-8 px-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-2 h-8 bg-primary rounded-full" />
-            <h3 className="text-lg font-black tracking-tight text-foreground">Historical Periods</h3>
-          </div>
-          <span className="text-[9px] font-black text-primary uppercase bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20 tracking-widest whitespace-nowrap">9 Units to Master</span>
-        </div>
-        <div className="grid grid-cols-3 gap-4 justify-items-center">
-          {APUSH_UNITS.map((unit) => (
-            <motion.button 
-              key={unit.id}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => setActiveTab('mcq')}
-              className={cn(
-                "aspect-square w-full rounded-[2rem] flex flex-col items-center justify-center transition-all duration-300 border-4 relative overflow-hidden group shadow-lg active:scale-95",
-                userProfile?.stats?.unitsProgress?.[unit.id]?.total 
-                  ? "bg-card border-primary text-primary" 
-                  : "bg-muted border-border text-slate-400 grayscale opacity-60"
-              )}
+            </GlassPanel>
+          ) : (
+            <GlassPanel
+              refract={false}
+              className="p-6 sm:p-8 h-full flex flex-col justify-between gap-6 bg-gradient-to-br from-primary/95 to-primary-dark text-white border-white/25"
             >
-              <div className="absolute inset-0 bg-primary opacity-0 group-hover:opacity-5 transition-opacity" />
-              <span className="text-[28px] font-black">{unit.id}</span>
-            </motion.button>
-          ))}
+              <div className="space-y-3">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold uppercase tracking-wider">
+                  <Sparkles size={13} /> Welcome to APUSHify
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-heading font-black">
+                  Start your first review session
+                </h2>
+                <p className="text-sm text-white/85 max-w-md leading-relaxed">
+                  You have no practice history yet. Jump into a 5-question APUSH drill or review key concepts with flashcards to unlock your mastery insights.
+                </p>
+              </div>
+              <div>
+                <button
+                  onClick={() => {
+                    haptics.medium();
+                    setActiveTab('mcq');
+                  }}
+                  className="inline-flex items-center gap-2 px-6 h-12 rounded-2xl bg-white text-primary font-bold text-sm shadow-lg hover:bg-white/95 active:scale-[0.98] transition cursor-pointer"
+                >
+                  Start Practicing
+                  <ArrowRight size={17} />
+                </button>
+              </div>
+            </GlassPanel>
+          )}
+        </motion.div>
+
+        {/* Quick Links: Practice & Cards */}
+        <div className="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-4">
+          <GlassCardButton
+            onClick={() => {
+              haptics.tap();
+              setActiveTab('mcq');
+            }}
+            className="rounded-3xl p-5 sm:p-6 text-left flex flex-col sm:flex-row lg:flex-row items-start sm:items-center gap-4 group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <ClipboardCheck size={24} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base sm:text-lg font-heading font-extrabold text-foreground">
+                  Practice
+                </h3>
+                <ArrowRight
+                  size={16}
+                  className="text-muted-foreground group-hover:translate-x-1 transition-transform hidden sm:block"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                5-question APUSH MCQs with Deep Dives
+              </p>
+            </div>
+          </GlassCardButton>
+
+          <GlassCardButton
+            onClick={() => {
+              haptics.tap();
+              setActiveTab('flashcards');
+            }}
+            className="rounded-3xl p-5 sm:p-6 text-left flex flex-col sm:flex-row lg:flex-row items-start sm:items-center gap-4 group"
+          >
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Layers size={24} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base sm:text-lg font-heading font-extrabold text-foreground">
+                  Cards
+                </h3>
+                <ArrowRight
+                  size={16}
+                  className="text-muted-foreground group-hover:translate-x-1 transition-transform hidden sm:block"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Interactive flip-cards for key concepts
+              </p>
+            </div>
+          </GlassCardButton>
+        </div>
+      </div>
+
+      {/* 9-Unit Overview */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg sm:text-xl font-heading font-extrabold text-foreground">
+              Units 1–9 Curriculum
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Tap any historical period to jump straight into practice
+            </p>
+          </div>
+          <span className="liquid-glass-subtle px-3 py-1 rounded-full text-[11px] font-bold text-primary">
+            {practicedCount} / 9 Active
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {APUSH_UNITS.map((unit) => {
+            const prog = userProfile?.stats?.unitsProgress?.[unit.id];
+            const hasPracticed = Boolean(prog && prog.total > 0);
+            const acc = hasPracticed && prog ? Math.round((prog.correct / prog.total) * 100) : null;
+
+            return (
+              <GlassCardButton
+                key={unit.id}
+                bezelWidth={14}
+                onClick={() => {
+                  haptics.tap();
+                  onJumpToUnitPractice(unit.id);
+                }}
+                className={cn(
+                  'rounded-2xl p-4 text-left flex items-center justify-between gap-3 group',
+                  hasPracticed
+                    ? 'ring-1 ring-primary/30'
+                    : 'opacity-90 hover:opacity-100'
+                )}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className={cn(
+                      'w-11 h-11 rounded-xl flex items-center justify-center font-heading font-black text-lg shrink-0 transition-colors',
+                      hasPracticed
+                        ? 'liquid-btn-primary'
+                        : 'liquid-glass-subtle text-muted-foreground group-hover:text-primary'
+                    )}
+                  >
+                    {unit.id}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-foreground leading-snug">{unit.theme}</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">{unit.era}</p>
+                  </div>
+                </div>
+
+                <div className="shrink-0 flex items-center gap-1.5">
+                  {hasPracticed && acc !== null ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                      <CheckCircle2 size={12} />
+                      {acc}%
+                    </span>
+                  ) : (
+                    <ArrowRight
+                      size={16}
+                      className="text-muted-foreground/60 group-hover:text-primary group-hover:translate-x-0.5 transition-all"
+                    />
+                  )}
+                </div>
+              </GlassCardButton>
+            );
+          })}
         </div>
       </section>
     </div>

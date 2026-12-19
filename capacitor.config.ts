@@ -6,11 +6,13 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    // Once hosted, you can point this to your Firebase/GitHub URL to fix the localhost redirect issue
-    // url: 'https://apushify.web.app',
-    // cleartext: true
+    iosScheme: 'capacitor',
   },
   plugins: {
+    StatusBar: {
+      overlaysWebView: true,
+      style: 'DEFAULT',
+    },
     GoogleAuth: {
       scopes: ['profile', 'email'],
       serverClientId: '887108495033-mh4sbmeah6h1bgvmsqetvafdduvp60o3.apps.googleusercontent.com',

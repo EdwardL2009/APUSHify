@@ -1,63 +1,74 @@
+import { Category } from '../types';
+
 export interface DefaultNote {
   title: string;
   content: string;
   unit: string;
-  category: string;
+  category: Category;
 }
 
 export const DEFAULT_NOTES: DefaultNote[] = [
   {
-    title: "Period 1: Columbus, Contact, and the Columbian Exchange (1491-1607)",
-    unit: "1",
-    category: "Other",
-    content: "Native American societies developed diverse, complex cultures based on their environments (e.g., Pueblo irrigation, Great Plains hunting, Iroquois agricultural villages). European expansion triggered by search for wealth, status, and spreading Christianity. The Columbian Exchange fundamentally transformed the Americas, Europe, and West Africa. Spanish colonization introduced the Encomienda system to extract Native American labor for agriculture and mining, later replaced by enslaved African labor. Conflict arose over religious, cultural, and political differences as English, Spanish, French, and Dutch colonizers interacted with indigenous populations."
+    title: 'Unit 1: Contact, Indigenous Societies, and the Columbian Exchange (1491–1607)',
+    unit: '1',
+    category: 'Other',
+    content:
+      'Native American societies developed diverse, complex cultures adapted to their environments (Pueblo irrigation in the Southwest, Great Plains mobile bison hunting, Iroquois matrilineal agricultural villages in the Northeast). European expansion was driven by the search for wealth, status, and spreading Christianity. The Columbian Exchange transformed the Americas, Europe, and West Africa through crops, livestock, and deadly pathogens like smallpox that devastated indigenous populations. Spanish colonization introduced the encomienda system to extract Native labor, later supplemented by enslaved African labor via the transatlantic slave trade. Debates such as the Valladolid Debate (Bartolomé de las Casas vs. Juan Ginés de Sepúlveda) questioned the treatment of Native peoples.',
   },
   {
-    title: "Period 2: Colonial Development and Mercantilism (1607-1754)",
-    unit: "2",
-    category: "Domestic Policy",
-    content: "The Spanish, French, Dutch, and British colonizers had distinctly different goals and patterns. Spanish focused on subjugation; French and Dutch on trade and alliance; British on settlement. British colonies developed regional differences: New England colonies relied on puritanical communities, farming, and trade; Middle colonies on grain and commerce (diversity); Southern / Chesapeake colonies on tobacco, indigo, and enslavement. The transatlantic trade system (Triangle Trade) was governed by Mercantilism and the British Navigation Acts, which sought to enrich the mother country. Conflicts like Bacon's Rebellion highlighted class divide and expedited the transition from indentured servitude to racialized chattel slavery."
+    title: 'Unit 2: Colonial Development and Mercantilism (1607–1754)',
+    unit: '2',
+    category: 'Domestic Policy',
+    content:
+      'European powers pursued distinct colonial strategies: Spain focused on extraction and conversion; France and the Netherlands emphasized fur trade and Native alliances; Britain pursued permanent settler agriculture. British colonies developed distinct regions: New England (Puritan towns, mixed economy, shipbuilding), Middle Colonies (grain exports, religious and ethnic diversity), and Chesapeake/Southern Colonies (tobacco, rice, indigo plantation labor). Transatlantic trade operated under Mercantilism and the Navigation Acts. Bacon’s Rebellion (1676) exposed class tensions in Virginia and accelerated the shift from indentured servitude to racialized African chattel slavery. The First Great Awakening fostered shared colonial religious identity.',
   },
   {
-    title: "Period 3: The American Revolution and Early Republic (1754-1800)",
-    unit: "3",
-    category: "Acts",
-    content: "The French and Indian War ended salutary neglect, prompting Britain to levy heavy acts (Stamp Act, Townshend Acts, Coercive Acts) to pay off war debt. Colonial resistance grew, led by groups like the Sons of Liberty and articulated in Thomas Paine's 'Common Sense' and Thomas Jefferson's 'Declaration of Independence' (1776). After winning the Revolutionary War, the nation struggled under the weak Articles of Confederation. The Constitutional Convention (1787) drafted a new Constitution featuring federalism, separation of powers, and the Great Compromise. George Washington's presidency established crucial precedents, while the debate between Alexander Hamilton (Federalist) and Thomas Jefferson (Democratic-Republican) spawned the first party system."
+    title: 'Unit 3: The American Revolution and Early Republic (1754–1800)',
+    unit: '3',
+    category: 'Acts',
+    content:
+      'The Seven Years’ War (French and Indian War) ended salutary neglect, leading Britain to enact the Proclamation of 1763 and revenue measures (Sugar, Stamp, Townshend, and Coercive/Intolerable Acts). Colonial resistance united through the Sons of Liberty, Committees of Correspondence, Thomas Paine’s "Common Sense" (1776), and Thomas Jefferson’s Declaration of Independence (1776). After victory in the Revolutionary War, the weak Articles of Confederation struggled with taxation and Shays’ Rebellion. The 1787 Constitutional Convention created federalism, separation of powers, the Great Compromise, and the Three-Fifths Compromise. Washington’s administration and the rivalry between Hamilton’s Federalists and Jefferson’s Democratic-Republicans forged the first party system.',
   },
   {
-    title: "Period 4: Market Revolution and Jacksonian Democracy (1800-1848)",
-    unit: "4",
-    category: "Domestic Policy",
-    content: "Thomas Jefferson's Louisiana Purchase (1803) doubled the nation's size. The War of 1812 fostered national pride and industrial self-sufficiency. The Market Revolution connected the West and Northeast through canals, railroads, and the steam engine, causing urbanization and changing women's roles (cult of domesticity). Andrew Jackson's presidency (1829-1837) expanded white male suffrage, dismantled the Second Bank of the United States, and enforced the Indian Removal Act (Trail of Tears). The Second Great Awakening inspired social reform movements (Temperance, Women's Rights at Seneca Falls 1848, and Abolitionism led by Frederick Douglass and William Lloyd Garrison)."
+    title: 'Unit 4: Market Revolution and Jacksonian Democracy (1800–1848)',
+    unit: '4',
+    category: 'Domestic Policy',
+    content:
+      'Jefferson’s Louisiana Purchase (1803) doubled US territory, while Marbury v. Madison (1803) established judicial review under Chief Justice John Marshall. The War of 1812 spurred economic nationalism and Henry Clay’s American System. The Market Revolution integrated regional economies via canals (Erie Canal), steamboats, railroads, and the telegraph, reshaping work and gender roles (Lowell mills, cult of domesticity). Jacksonian Democracy expanded white male suffrage, battled the Second Bank of the United States, confronted South Carolina in the Nullification Crisis (1832–1833), and enforced the Indian Removal Act (Trail of Tears). The Second Great Awakening energized temperance, abolitionism (Frederick Douglass, William Lloyd Garrison), and women’s rights (Seneca Falls Convention, 1848).',
   },
   {
-    title: "Period 5: Manifest Destiny, Civil War, and Reconstruction (1844-1877)",
-    unit: "5",
-    category: "Foreign Policy",
-    content: "Manifest Destiny fueled westward expansion, leading to the annexation of Texas and the Mexican-American War (Treaty of Guadalupe Hidalgo, 1848). Acquiring new territories reignited fierce debates over slavery (Compromise of 1850, Fugitive Slave Act, Kansas-Nebraska Act, and the Dred Scott decision). The election of Abraham Lincoln in 1860 triggered Southern secession and the Civil War (1861-1865). Lincoln's Emancipation Proclamation shifted the war's purpose. Reconstruction (1865-1877) saw brief racial progress (13th, 14th, and 15th Amendments), but was cut short by the Compromise of 1877, ushering in the Jim Crow era of racial segregation."
+    title: 'Unit 5: Manifest Destiny, Civil War, and Reconstruction (1844–1877)',
+    unit: '5',
+    category: 'Foreign Policy',
+    content:
+      'Manifest Destiny drove expansion into Oregon and Texas and sparked the Mexican-American War (Treaty of Guadalupe Hidalgo, 1848). Territorial growth reignited sectional conflict over slavery: Compromise of 1850, Fugitive Slave Act, Kansas-Nebraska Act ("Bleeding Kansas"), and Dred Scott v. Sandford (1857). Lincoln’s 1860 election triggered Southern secession and the Civil War (1861–1865). The Emancipation Proclamation (1863) redefined Union war aims. Reconstruction (1865–1877) enacted the 13th, 14th, and 15th Amendments and the Freedmen’s Bureau, but white Southern resistance, sharecropping, and the Compromise of 1877 ended federal protection and ushered in Jim Crow segregation.',
   },
   {
-    title: "Period 6: The Gilded Age and Industrialization (1865-1898)",
-    unit: "6",
-    category: "Acts",
-    content: "The Gilded Age featured massive industrial consolidation, led by capitalists like Andrew Carnegie (steel) and John D. Rockefeller (oil), justified by Social Darwinism and the 'Gospel of Wealth'. The rise of factories prompted the birth of labor unions (Knights of Labor, American Federation of Labor) and violent strikes (Homestead, Pullman). A wave of 'New Immigration' from Southern and Eastern Europe faced nativist backlash (Chinese Exclusion Act of 1882). Westward settlement harmed Native Americans (Dawes Act of 1887, Wounded Knee). Farmers organized the Populist Party (William Jennings Bryan's Cross of Gold speech) to advocate for free silver and government regulation of railroads."
+    title: 'Unit 6: The Gilded Age, Industrialization, and the West (1865–1898)',
+    unit: '6',
+    category: 'Acts',
+    content:
+      'Transcontinental railroads and technological innovation fueled rapid industrialization led by Andrew Carnegie (vertical integration in steel) and John D. Rockefeller (horizontal integration in oil), defended through Social Darwinism and the Gospel of Wealth. Industrial workers formed the Knights of Labor and AFL, clashing in the Great Railroad Strike, Haymarket Affair, Homestead Strike, and Pullman Strike. "New Immigrants" from Southern and Eastern Europe crowded urban tenements while facing nativism and the Chinese Exclusion Act (1882). Westward settlement displaced Plains tribes via the Dawes Severalty Act (1887) and Wounded Knee. Agrarian discontent fueled the Populist Party and William Jennings Bryan’s "Cross of Gold" campaign.',
   },
   {
-    title: "Period 7: Progressive Era, World Wars, and the New Deal (1890-1945)",
-    unit: "7",
-    category: "Acts",
-    content: "American imperialism expanded with the Spanish-American War (1898). The Progressive Era sought to reform Gilded Age corruption through muckrakers, the Sherman Antitrust Act, and constitutional amendments (16th-19th). The US entered World War I in 1917, followed by isolationism and the consumer boom of the Roaring Twenties. The Great Depression of 1929 prompted Franklin D. Roosevelt's New Deal, which fundamentally altered the government's role in the economy through social safety nets (Social Security, SEC, FDIC). The nation rallied during World War II, emerging alongside the Soviet Union as a global superpower."
+    title: 'Unit 7: Imperialism, Progressivism, World Wars, and the New Deal (1890–1945)',
+    unit: '7',
+    category: 'Acts',
+    content:
+      'US overseas expansion accelerated with the Spanish-American War (1898), Open Door Policy, and Roosevelt Corollary. At home, Progressives used muckraking journalism, the Sherman and Clayton Antitrust Acts, and the 16th–19th Amendments to curb corporate and political corruption. After entering World War I in 1917, the US rejected the Treaty of Versailles and experienced the consumer culture, Harlem Renaissance, and Red Scare of the 1920s. The 1929 crash sparked the Great Depression; FDR’s New Deal (Relief, Recovery, Reform—FDIC, SEC, Social Security, Wagner Act) permanently expanded federal responsibility for economic welfare. US mobilization in World War II ended the Depression and established American global superpower status.',
   },
   {
-    title: "Period 8: The Cold War and Civil Rights (1945-1980)",
-    unit: "8",
-    category: "Foreign Policy",
-    content: "The Cold War dominated US foreign policy, defined by Containment, the Truman Doctrine, the Marshall Plan, NATO, the Korean War, and the Vietnam War. Domestically, the Civil Rights Movement fought Jim Crow segregation (Brown v. Board 1854, Civil Rights Act of 1964, Voting Rights Act of 1965) led by Martin Luther King Jr., Malcolm X, and grassroots groups like SNCC. Lyndon B. Johnson's 'Great Society' expanded healthcare (Medicare) and anti-poverty programs. The 1970s brought economic stagflation, oil crises, the Watergate scandal, and détente, causing general public disillusionment with government."
+    title: 'Unit 8: The Cold War and Civil Rights (1945–1980)',
+    unit: '8',
+    category: 'Foreign Policy',
+    content:
+      'Containment shaped US Cold War policy through the Truman Doctrine, Marshall Plan, NATO, Korean War, Cuban Missile Crisis, and Vietnam War. Suburbanization, the GI Bill, and Baby Boom transformed postwar society alongside McCarthyism. The Civil Rights Movement dismantled legal segregation via Brown v. Board of Education (1954), Montgomery Bus Boycott, Sit-ins, Civil Rights Act of 1964, and Voting Rights Act of 1965, led by figures such as Martin Luther King Jr., Rosa Parks, and Malcolm X. LBJ’s Great Society created Medicare, Medicaid, and antipoverty programs. The 1970s saw détente, environmental legislation (EPA), Watergate, stagflation, and expanding rights movements (feminism, AIM, stonewall).',
   },
   {
-    title: "Period 9: Conservatism and the Modern Era (1980-Present)",
-    unit: "9",
-    category: "Domestic Policy",
-    content: "The election of Ronald Reagan in 1980 marked the rise of modern conservatism, advocating for tax cuts (Reaganomics), deregulation, and military buildup. The fall of the Soviet Union (1991) left the US as the lone global superpower. The 1990s and 2000s saw rapid technological revolution (personal computers, internet) transforming daily life and the economy, but also increasing globalization. Following the September 11 terrorist attacks in 2001, US foreign policy pivoted to the 'War on Terror', leading to long wars in Afghanistan and Iraq, along with debates over national security and civil liberties (Patriot Act)."
-  }
+    title: 'Unit 9: Conservatism and the Modern Era (1980–Present)',
+    unit: '9',
+    category: 'Domestic Policy',
+    content:
+      'Ronald Reagan’s 1980 election ushered in modern conservatism centered on supply-side tax cuts (Reaganomics), deregulation, and Cold War military buildup leading to the end of the Soviet Union (1991). The 1990s and 2000s brought digital technology, NAFTA, and expanding globalization alongside shifting demographics from Sunbelt migration and the 1965 Immigration Act. After the September 11, 2001 attacks, US policy shifted to the War on Terror, the USA PATRIOT Act, and wars in Afghanistan and Iraq. Recent decades feature debates over the 2008 financial crisis, the Affordable Care Act, climate policy, and political polarization.',
+  },
 ];

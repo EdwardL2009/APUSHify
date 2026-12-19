@@ -1,134 +1,140 @@
-import { signInWithGoogle } from '../lib/firebase';
-import { Button } from '@/components/ui/button';
-import { Sparkles, ArrowRight, BookOpen, Sun, Moon } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Sparkles, BookOpen, BarChart3, Layers, Sun, Moon, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { useState, useEffect } from 'react';
+import { signInWithGoogle } from '../lib/firebase';
+import { haptics } from '../lib/haptics';
 import Logo from './Logo';
+import { GlassButton, GlassPanel } from './ui/glass';
 
-export default function Auth({ onThemeToggle, isDarkMode }: { onThemeToggle: () => void, isDarkMode: boolean }) {
+interface AuthProps {
+  isDark: boolean;
+  onThemeToggle: () => void;
+}
+
+export default function Auth({ isDark, onThemeToggle }: AuthProps) {
+  const [signingIn, setSigningIn] = useState(false);
+
   const handleLogin = async () => {
+    if (signingIn) return;
+    haptics.medium();
+    setSigningIn(true);
     try {
-      console.log('Initiating Google Login...');
       await signInWithGoogle();
-      console.log('signInWithGoogle completed successfully');
-      toast.success("Identity verified! Entering the archives...");
-    } catch (error: any) {
-      console.error('handleLogin caught error:', error);
-      const errorMessage = error.message || error.toString();
-      toast.error("Login failed", { 
-        description: errorMessage.length > 100 ? errorMessage.substring(0, 100) + '...' : errorMessage
-      });
+      toast.success('Signed in! Welcome to APUSHify.');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to sign in.';
+      toast.error('Sign-in failed', { description: message });
+    } finally {
+      setSigningIn(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 h-screen w-screen flex flex-col items-center p-6 bg-background overflow-hidden transition-colors duration-500">
-      {/* Structural Background Pattern */}
-      <div className="absolute inset-0 pointer-events-none opacity-[0.03] dark:opacity-[0.05]" 
-           style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, var(--color-primary) 1px, transparent 0)', backgroundSize: '40px 40px' }} />
-      
-      {/* Decorative Blur Orbs */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+    <div className="min-h-dvh w-full relative overflow-hidden flex flex-col justify-between p-5 sm:p-8 pt-safe">
+      {/* Top Bar */}
+      <div className="relative z-10 flex items-center justify-between max-w-5xl w-full mx-auto">
+        <Logo size="sm" />
+        <button
+          onClick={() => {
+            haptics.tap();
+            onThemeToggle();
+          }}
+          aria-label="Toggle theme"
+          className="liquid-glass-subtle w-10 h-10 rounded-2xl flex items-center justify-center text-foreground hover:scale-105 transition cursor-pointer"
+        >
+          {isDark ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-primary" />}
+        </button>
       </div>
 
-      <div className="relative z-10 w-full max-w-sm h-full flex flex-col items-center justify-between pt-16 pb-12">
-        {/* Header Section */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
+      {/* Main Centered Hero + Card */}
+      <div className="relative z-10 max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto py-8">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col items-center gap-4"
+          transition={{ duration: 0.45 }}
+          className="lg:col-span-7 space-y-6 text-center lg:text-left"
         >
-          <motion.div
-            initial={{ scale: 0.8, rotate: -5 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", damping: 12 }}
-          >
-            <Logo size="md" />
-          </motion.div>
-          
-          <div className="text-center">
-            <h2 className="text-2xl font-black tracking-tight text-foreground italic flex flex-col items-center">
-              <span>Ready to</span>
-              <span className="relative">
-                Review?
-                <div className="absolute -bottom-1 left-0 w-full h-2 bg-primary/20 rounded-full -rotate-1" />
-              </span>
-            </h2>
+          <div className="inline-flex items-center gap-2 liquid-glass-subtle px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest text-primary">
+            <Sparkles size={14} /> AP US History • Units 1–9
+          </div>
+
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-black tracking-tight text-foreground leading-[1.05]">
+            Master APUSH from{' '}
+            <span className="bg-gradient-to-r from-primary to-amber-500 bg-clip-text text-transparent">
+              1491 to Present.
+            </span>
+          </h1>
+
+          <p className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0 leading-relaxed">
+            AI-powered multiple-choice drills, conceptual flashcards, and unit-by-unit mastery analytics designed to scale effortlessly across phone, tablet, and desktop.
+          </p>
+
+          <div className="grid grid-cols-3 gap-3 max-w-md mx-auto lg:mx-0 pt-2">
+            {[
+              { icon: BookOpen, label: '9 Periods' },
+              { icon: Layers, label: 'Smart Cards' },
+              { icon: BarChart3, label: 'Live Mastery' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="liquid-glass-subtle rounded-2xl p-3 flex flex-col items-center lg:items-start gap-1.5"
+              >
+                <item.icon size={18} className="text-primary" />
+                <span className="text-xs font-bold text-foreground">{item.label}</span>
+              </div>
+            ))}
           </div>
         </motion.div>
 
-        {/* Center Card Section */}
         <motion.div
-           initial={{ opacity: 0, scale: 0.95 }}
-           animate={{ opacity: 1, scale: 1 }}
-           transition={{ delay: 0.1 }}
-           className="w-full"
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.45, delay: 0.08 }}
+          className="lg:col-span-5"
         >
-          <CardWrapper>
-            <div className="space-y-4">
-              <div className="flex items-center gap-4 bg-muted p-4 rounded-[1.25rem] border border-border">
-                <div className="shrink-0 w-10 h-10 rounded-lg bg-primary flex items-center justify-center text-white shadow-md ring-2 ring-primary/10">
-                  <Sparkles size={20} />
+          <GlassPanel className="p-6 sm:p-8 space-y-6 rounded-[2rem]">
+            <div className="space-y-2 text-center sm:text-left">
+              <h2 className="text-2xl font-heading font-extrabold text-foreground">
+                Sign in to study
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Sync your accuracy, study streak, and shared class notes across all your devices.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div className="liquid-glass-subtle rounded-2xl p-4 flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl liquid-btn-primary flex items-center justify-center shrink-0">
+                  <Sparkles size={18} />
                 </div>
-                <div className="text-[10px] font-black uppercase tracking-[0.15em] text-foreground font-heading leading-tight text-left">
-                  Your Ultimate AI<br/>Study Tool
+                <div className="text-left">
+                  <p className="text-xs font-bold text-foreground">5 Historical Categories</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Domestic & Foreign Policy, Acts, Supreme Court Cases & Other
+                  </p>
                 </div>
               </div>
-
-              <Button 
-                className="w-full h-14 text-xs font-black uppercase tracking-[0.2em] rounded-xl bg-primary text-white hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-3 shadow-[0_4px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none"
-                onClick={handleLogin}
-              >
-                 Enter Archives {"->"}
-              </Button>
             </div>
-          </CardWrapper>
+
+            <GlassButton
+              size="lg"
+              onClick={handleLogin}
+              disabled={signingIn}
+              className="w-full h-13 text-sm tracking-wide"
+            >
+              {signingIn ? 'Connecting Account...' : 'Continue with Google'}
+              <ArrowRight size={17} />
+            </GlassButton>
+          </GlassPanel>
         </motion.div>
-
-        {/* Footer Section with Integrated Theme Toggle */}
-        <div className="flex flex-col items-center gap-6 w-full">
-          {/* Theme Toggle Switch */}
-          <div className="flex items-center gap-4 bg-muted/50 p-1.5 rounded-2xl border border-border shadow-sm">
-            <button 
-              onClick={() => isDarkMode && onThemeToggle()}
-              className={`p-2 rounded-xl transition-all ${!isDarkMode ? 'bg-card text-primary shadow-md' : 'text-muted-foreground'}`}
-            >
-              <Sun size={18} />
-            </button>
-            <button 
-              onClick={() => !isDarkMode && onThemeToggle()}
-              className={`p-2 rounded-xl transition-all ${isDarkMode ? 'bg-card text-primary shadow-md' : 'text-muted-foreground'}`}
-            >
-              <Moon size={18} />
-            </button>
-          </div>
-
-          <div className="flex flex-col items-center gap-3">
-             <div className="flex items-center gap-3 text-border">
-               <BookOpen size={14} className="text-muted-foreground/30" />
-               <div className="h-px w-16 bg-current" />
-               <Sparkles size={14} className="text-primary/40" />
-             </div>
-             <p className="text-[9px] font-black text-center text-muted-foreground/60 uppercase tracking-[0.3em] font-heading">
-               Your Ultimate APUSH Sidekick
-             </p>
-          </div>
-        </div>
       </div>
-    </div>
-  );
-}
 
-function CardWrapper({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="bg-card p-6 rounded-[1.5rem] shadow-2xl border-4 border-muted relative group overflow-hidden ring-1 ring-border">
-      <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-      <div className="relative z-10">
-        {children}
-      </div>
+      <footer className="relative z-10 text-center pb-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-muted-foreground/70">
+          APUSHify • Built for Web, iOS & Android
+        </p>
+      </footer>
     </div>
   );
 }

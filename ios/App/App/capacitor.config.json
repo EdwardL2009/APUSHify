@@ -3,9 +3,14 @@
 	"appName": "APUSHify",
 	"webDir": "dist",
 	"server": {
-		"androidScheme": "https"
+		"androidScheme": "https",
+		"iosScheme": "capacitor"
 	},
 	"plugins": {
+		"StatusBar": {
+			"overlaysWebView": true,
+			"style": "DEFAULT"
+		},
 		"GoogleAuth": {
 			"scopes": [
 				"profile",
@@ -18,7 +23,9 @@
 		}
 	},
 	"packageClassList": [
+		"HapticsPlugin",
 		"PreferencesPlugin",
+		"StatusBarPlugin",
 		"GoogleAuth"
 	]
 }

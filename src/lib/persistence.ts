@@ -3,15 +3,11 @@ import { Preferences } from '@capacitor/preferences';
 const memoryStore = new Map<string, string>();
 
 export const persistence = {
-  async set(key: string, value: any): Promise<void> {
+  async set(key: string, value: unknown): Promise<void> {
     const valStr = JSON.stringify(value);
     try {
-      await Preferences.set({
-        key,
-        value: valStr,
-      });
-    } catch (e) {
-      console.warn(`persistence.set failed due to sandbox constraints for key "${key}". Saving in Memory...`, e);
+      await Preferences.set({ key, value: valStr });
+    } catch {
       memoryStore.set(key, valStr);
     }
   },
@@ -21,16 +17,14 @@ export const persistence = {
     try {
       const { value } = await Preferences.get({ key });
       rawValue = value;
-    } catch (e) {
-      console.warn(`persistence.get failed due to sandbox constraints for key "${key}". Retreiving from Memory...`, e);
-      rawValue = memoryStore.get(key) || null;
+    } catch {
+      rawValue = memoryStore.get(key) ?? null;
     }
 
     if (!rawValue) return null;
     try {
       return JSON.parse(rawValue) as T;
-    } catch (e) {
-      console.error(`Error parsing persisted key ${key}:`, e);
+    } catch {
       return null;
     }
   },
@@ -38,19 +32,8 @@ export const persistence = {
   async remove(key: string): Promise<void> {
     try {
       await Preferences.remove({ key });
-    } catch (e) {
-      console.warn(`persistence.remove failed for key "${key}".`, e);
+    } catch {
       memoryStore.delete(key);
     }
   },
-
-  async clear(): Promise<void> {
-    try {
-      await Preferences.clear();
-    } catch (e) {
-      console.warn('persistence.clear failed.', e);
-      memoryStore.clear();
-    }
-  },
 };
-

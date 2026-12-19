@@ -1,64 +1,56 @@
-import { useState, useEffect } from 'react';
-import { useAuthState } from 'react-firebase-hooks/auth';
-import { auth, db, handleFirestoreError, OperationType } from './lib/firebase';
-import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { getRedirectResult } from 'firebase/auth';
-import { UserProfile } from './types';
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, getRedirectResult, User } from 'firebase/auth';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, GraduationCap } from 'lucide-react';
+import { toast } from 'sonner';
+import { auth, db } from './lib/firebase';
 import { persistence } from './lib/persistence';
-import Login from './components/Auth';
+import { AppTab, UserProfile } from './types';
+import { Toaster } from './components/ui/sonner';
+import { GlassButton, GlassPanel } from './components/ui/glass';
+import Auth from './components/Auth';
 import Navigation from './components/Navigation';
 import Home from './components/Home';
-import Flashcards from './components/Flashcards';
 import MCQ from './components/MCQ';
+import Flashcards from './components/Flashcards';
 import Progress from './components/Progress';
 import Profile from './components/Profile';
-import { Toaster } from './components/ui/sonner';
-import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'motion/react';
-import { Brain, ArrowRight } from 'lucide-react';
-import { Button } from './components/ui/button';
 import Logo from './components/Logo';
 
 export default function App() {
-  const [user, loading] = useAuthState(auth);
-  
-  useEffect(() => {
-    console.log('Auth State Change:', {
-      userEmail: user?.email,
-      loading,
-      uid: user?.uid
-    });
-  }, [user, loading]);
-
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [activeTab, setActiveTab] = useState('home');
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('theme');
-        if (saved) return saved === 'dark';
-      } catch (e) {
-        console.warn('localStorage theme retrieval is restricted in this sandbox:', e);
-      }
-      // Default to light mode for the "clean" look user expects
-      return false; 
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [preselectedUnits, setPreselectedUnits] = useState<string[] | null>(null);
+  const [schoolInput, setSchoolInput] = useState('');
+  const [savingSchool, setSavingSchool] = useState(false);
+
+  const [isDark, setIsDark] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('theme') === 'dark';
+    } catch {
+      return false;
     }
-    return false;
   });
 
   const toggleTheme = () => {
-    const newDark = !isDark;
-    console.log('Toggling theme to:', newDark ? 'dark' : 'light');
-    setIsDark(newDark);
-    try {
-      localStorage.setItem('theme', newDark ? 'dark' : 'light');
-    } catch (e) {
-      console.warn('localStorage theme setting is restricted in this sandbox:', e);
-    }
+    setIsDark((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('theme', next ? 'dark' : 'light');
+      } catch {
+        // Ignore restricted storage
+      }
+      return next;
+    });
   };
 
+  // Apply theme class & native StatusBar style
   useEffect(() => {
-    console.log('Theme Effect Triggered. isDark:', isDark);
     if (isDark) {
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
@@ -66,213 +58,245 @@ export default function App() {
       document.documentElement.classList.remove('dark');
       document.documentElement.style.colorScheme = 'light';
     }
+
+    if (Capacitor.isNativePlatform()) {
+      StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light }).catch(() => {});
+    }
   }, [isDark]);
 
+  // Auth listener & redirect check
   useEffect(() => {
-    const handleError = (event: ErrorEvent) => {
-      console.error('GLOBAL ERROR:', {
-        message: event.message,
-        filename: event.filename,
-        lineno: event.lineno,
-        colno: event.colno,
-        error: event.error
-      });
-      // If it's a generic script error, log a specific warning
-      if (event.message === 'Script error.') {
-        console.warn('Generic "Script error." detected. This usually indicates a CORS issue with an external script or a failure in the native bridge.');
-      }
-    };
-
-    window.addEventListener('error', handleError);
-    return () => window.removeEventListener('error', handleError);
-  }, []);
-
-  useEffect(() => {
-    // Check for redirect result on mount
     getRedirectResult(auth)
-      .then((result) => {
-        if (result) {
-          console.log("Redirect success:", result.user.email);
-          toast.success("Login Successful!", { description: `Welcome back, ${result.user.displayName}` });
+      .then((res) => {
+        if (res) {
+          toast.success(`Welcome back, ${res.user.displayName || 'Scholar'}!`);
         }
       })
-      .catch((error) => {
-        console.error("Auth redirect error:", error);
-        if (error.code !== 'auth/no-auth-event') {
-          toast.error("Authentication failed during redirect.");
+      .catch((err) => {
+        if (err?.code && err.code !== 'auth/no-auth-event') {
+          toast.error('Authentication redirect failed.');
         }
       });
+
+    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser);
+      setAuthLoading(false);
+    });
+    return () => unsub();
   }, []);
 
+  // Firestore user profile sync + local cache
   useEffect(() => {
-    if (user) {
-      // 1. First, try to load from local persistence for immediate availability
-      const loadLocal = async () => {
-        const cached = await persistence.get<UserProfile>(`profile_${user.uid}`);
-        if (cached) {
-          console.log('Loaded profile from local persistence');
-          setUserProfile(cached);
-        }
-      };
-      loadLocal();
+    if (!user) {
+      setUserProfile(null);
+      return;
+    }
 
-      // 2. Set up Firestore snapshot listener for real-time updates and persistence sync
-      const userRef = doc(db, 'users', user.uid);
-      const unsubscribe = onSnapshot(userRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const profileData = docSnap.data() as UserProfile;
-          console.log('Syncing profile from Cloud to state and local persistence');
-          setUserProfile(profileData);
-          persistence.set(`profile_${user.uid}`, profileData);
-        } else if (!userProfile) {
-          // Profile doesn't exist yet, create it
-          const newProfile: UserProfile = {
+    let cancelled = false;
+    persistence.get<UserProfile>(`profile_${user.uid}`).then((cached) => {
+      if (!cancelled && cached) {
+        setUserProfile(cached);
+      }
+    });
+
+    const userRef = doc(db, 'users', user.uid);
+    const unsub = onSnapshot(
+      userRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as UserProfile;
+          setUserProfile(data);
+          persistence.set(`profile_${user.uid}`, data);
+        } else {
+          const freshProfile: UserProfile = {
             uid: user.uid,
             name: user.displayName,
             email: user.email,
             photoURL: user.photoURL,
+            streak: 0,
             stats: {
               totalQuestions: 0,
               correctQuestions: 0,
               unitsProgress: {},
               categoriesProgress: {},
-            }
+            },
           };
-          setDoc(userRef, newProfile).catch(error => {
-            handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
-          });
+          setDoc(userRef, freshProfile).catch(() => {});
         }
-      }, (error) => {
-        handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
-      });
+      },
+      () => {
+        toast.error('Unable to sync profile from cloud.');
+      }
+    );
 
-      return () => unsubscribe();
-    } else {
-      setUserProfile(null);
-    }
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [user]);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-screen bg-background gap-4">
-        <motion.div
-           animate={{ 
-             scale: [1, 1.1, 1],
-             opacity: [0.5, 1, 0.5]
-           }}
-           transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-           className="w-20 h-20 rounded-3xl bg-primary/10 flex items-center justify-center text-primary"
-        >
-          <Brain size={40} />
-        </motion.div>
-        <p className="text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground animate-pulse">
-           Analyzing Curriculum...
-        </p>
-      </div>
-    );
-  }
-
-   if (!user) {
-    return <Login onThemeToggle={() => setIsDark(!isDark)} isDarkMode={isDark} />;
-  }
-
-  if (userProfile && !userProfile.school) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-8 selection:bg-primary/20">
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="w-full max-w-sm bg-card rounded-[2.5rem] p-8 shadow-xl border-4 border-border space-y-6 relative overflow-hidden"
-        >
-          <div className="absolute -top-10 -right-10 opacity-[0.03]">
-             <Logo size="xl" showText={false} />
-          </div>
-          <div className="flex flex-col items-center gap-4 text-center">
-             <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-                <Brain size={32} />
-             </div>
-             <div className="space-y-2">
-                <h2 className="text-2xl font-black tracking-tight text-foreground">One More Thing!</h2>
-                <p className="text-sm text-black dark:text-zinc-300 px-4">Where are you currently conquering history?</p>
-             </div>
-          </div>
-
-          <div className="space-y-5">
-             <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-primary ml-4">My School</label>
-                <input 
-                   type="text" 
-                   placeholder="e.g., West High School"
-                   className="w-full h-12 px-5 rounded-2xl bg-muted dark:bg-muted/50 border-2 border-border font-bold focus:outline-none focus:border-primary transition-all text-foreground"
-                   onKeyDown={(e) => {
-                     if (e.key === 'Enter') {
-                       const value = (e.target as HTMLInputElement).value;
-                       if (value.trim()) {
-                         const userRef = doc(db, 'users', user.uid);
-                         setDoc(userRef, { school: value.trim() }, { merge: true }).then(() => {
-                           setUserProfile(prev => prev ? { ...prev, school: value.trim() } : null);
-                         });
-                       }
-                     }
-                   }}
-                />
-             </div>
-             <div className="flex justify-center w-full">
-                <Button 
-                   className="px-8 h-12 rounded-xl bg-primary text-white font-black uppercase tracking-widest text-xs shadow-[0_4px_0_var(--color-primary-dark)] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2"
-                   onClick={(e) => {
-                     const input = (e.currentTarget.closest('.space-y-5')?.querySelector('input') as HTMLInputElement);
-                     if (input && input.value.trim()) {
-                       const userRef = doc(db, 'users', user.uid);
-                       setDoc(userRef, { school: input.value.trim() }, { merge: true }).then(() => {
-                         setUserProfile(prev => prev ? { ...prev, school: input.value.trim() } : null);
-                       });
-                     }
-                   }}
-                >
-                   Start My Journey <ArrowRight size={18} />
-                </Button>
-             </div>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  const renderTab = () => {
-    switch (activeTab) {
-      case 'home': return <Home userProfile={userProfile} setActiveTab={setActiveTab} />;
-      case 'flashcards': return <Flashcards />;
-      case 'mcq': return <MCQ userProfile={userProfile} />;
-      case 'progress': return <Progress userProfile={userProfile} />;
-      case 'profile': return <Profile userProfile={userProfile} isDark={isDark} toggleTheme={toggleTheme} />;
-      default: return <Home userProfile={userProfile} setActiveTab={setActiveTab} />;
+  const handleSaveInitialSchool = async () => {
+    const trimmed = schoolInput.trim();
+    if (!trimmed || !user || savingSchool) return;
+    setSavingSchool(true);
+    try {
+      await setDoc(doc(db, 'users', user.uid), { school: trimmed }, { merge: true });
+      setUserProfile((prev) => (prev ? { ...prev, school: trimmed } : prev));
+      toast.success('School saved! Let’s start studying.');
+    } catch {
+      toast.error('Failed to save school.');
+    } finally {
+      setSavingSchool(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background font-sans selection:bg-primary/20 flex justify-center transition-colors duration-500">
-      <div className="w-full max-w-[440px] min-h-screen bg-card relative shadow-[0_0_80px_rgba(0,0,0,0.06)] dark:shadow-none overflow-hidden md:border-x border-border flex flex-col">
-        <header className="fixed top-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] h-14 z-50 px-6 flex items-center justify-end pointer-events-none">
-           <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">V0.5.3</div>
-        </header>
+  const handleJumpToUnitPractice = (unitId: string) => {
+    setPreselectedUnits([unitId]);
+    setActiveTab('mcq');
+  };
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -10 }}
-            transition={{ duration: 0.25, ease: "easeInOut" }}
-            className="h-screen overflow-y-auto p-6 pt-16 pb-28"
-          >
-            {renderTab()}
-          </motion.div>
-        </AnimatePresence>
-        
-        <Navigation activeTab={activeTab} setActiveTab={setActiveTab} />
+  return (
+    <div className="min-h-dvh w-full relative overflow-x-hidden">
+      {/* Crisp Refractive Mesh Wallpaper & Ribbons */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 refraction-wallpaper">
+        <div className="absolute inset-0 refraction-grid" />
+        <div className="absolute -top-24 -left-16 w-[380px] h-[380px] rounded-full bg-gradient-to-br from-rose-500/45 to-primary/40 dark:from-rose-500/45 dark:to-primary/45 blur-[28px]" />
+        <div className="absolute top-1/4 -right-16 w-[340px] h-[340px] rounded-full bg-gradient-to-tr from-amber-400/45 to-orange-500/35 dark:from-amber-400/30 dark:to-rose-500/25 blur-[28px]" />
+        <div className="absolute -bottom-24 left-1/4 w-[420px] h-[420px] rounded-full bg-gradient-to-tr from-sky-400/45 to-indigo-500/35 dark:from-sky-400/30 dark:to-indigo-600/35 blur-[32px]" />
+        <svg
+          className="absolute inset-0 w-full h-full opacity-55 dark:opacity-45"
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="ribbon-a" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#9f1239" stopOpacity="0.45" />
+              <stop offset="50%" stopColor="#f59e0b" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity="0.4" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M-80,250 C240,100 480,430 820,240 C1120,80 1280,330 1520,180"
+            fill="none"
+            stroke="url(#ribbon-a)"
+            strokeWidth="32"
+            strokeLinecap="round"
+          />
+          <path
+            d="M-60,670 C280,500 640,790 960,580 C1200,440 1360,620 1520,510"
+            fill="none"
+            stroke="url(#ribbon-a)"
+            strokeWidth="22"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
-      <Toaster position="top-center" richColors />
+
+      {authLoading || (user && !userProfile) ? (
+        <div className="relative z-10 min-h-dvh flex flex-col items-center justify-center gap-4 p-6">
+          <div className="animate-pulse">
+            <Logo size="lg" />
+          </div>
+          <p className="text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">
+            Loading Study Workspace…
+          </p>
+        </div>
+      ) : !user ? (
+        <Auth isDark={isDark} onThemeToggle={toggleTheme} />
+      ) : !userProfile?.school ? (
+        <div className="relative z-10 min-h-dvh flex items-center justify-center p-5 pt-safe">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md"
+          >
+            <GlassPanel className="p-7 sm:p-9 space-y-6 text-center">
+              <div className="w-14 h-14 rounded-2xl liquid-btn-primary flex items-center justify-center mx-auto">
+                <GraduationCap size={28} />
+              </div>
+
+              <div className="space-y-1.5">
+                <h1 className="text-2xl font-heading font-black text-foreground">
+                  Welcome, {userProfile?.name?.split(' ')[0] || 'Scholar'}!
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  Before entering APUSHify, enter your school name to personalize your profile.
+                </p>
+              </div>
+
+              <div className="space-y-3 text-left">
+                <label className="text-xs font-bold uppercase tracking-wider text-primary ml-1">
+                  School Name
+                </label>
+                <input
+                  type="text"
+                  value={schoolInput}
+                  onChange={(e) => setSchoolInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSaveInitialSchool()}
+                  placeholder="e.g., Ridgewood High School"
+                  autoFocus
+                  className="w-full h-12 px-4 rounded-2xl liquid-glass-subtle text-sm font-semibold text-foreground outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
+
+              <GlassButton
+                size="lg"
+                onClick={handleSaveInitialSchool}
+                disabled={savingSchool || !schoolInput.trim()}
+                className="w-full"
+              >
+                {savingSchool ? 'Saving...' : 'Enter APUSHify'}
+                <ArrowRight size={17} />
+              </GlassButton>
+            </GlassPanel>
+          </motion.div>
+        </div>
+      ) : (
+        <div className="relative z-10 flex min-h-dvh max-w-7xl mx-auto">
+          <Navigation
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            isDark={isDark}
+            toggleTheme={toggleTheme}
+            streak={userProfile?.streak ?? 0}
+          />
+
+          <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-safe lg:py-8 pb-safe-dock lg:pb-12">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.2 }}
+              >
+                {activeTab === 'home' && (
+                  <Home
+                    userProfile={userProfile}
+                    setActiveTab={setActiveTab}
+                    onJumpToUnitPractice={handleJumpToUnitPractice}
+                  />
+                )}
+                {activeTab === 'mcq' && (
+                  <MCQ
+                    userProfile={userProfile}
+                    preselectedUnits={preselectedUnits}
+                    onClearPreselectedUnits={() => setPreselectedUnits(null)}
+                  />
+                )}
+                {activeTab === 'flashcards' && <Flashcards userProfile={userProfile} />}
+                {activeTab === 'progress' && <Progress userProfile={userProfile} />}
+                {activeTab === 'profile' && (
+                  <Profile userProfile={userProfile} isDark={isDark} toggleTheme={toggleTheme} />
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+      )}
+
+      <Toaster position="top-center" richColors isDark={isDark} />
     </div>
   );
 }
