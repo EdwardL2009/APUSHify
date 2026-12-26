@@ -1,3 +1,5 @@
+import type { SkillTag, ThemeTag } from './lib/progress';
+
 export type Category =
   | 'Domestic Policy'
   | 'Foreign Policy'
@@ -67,6 +69,18 @@ export interface Question {
   unit: string;
   category: Category;
   difficulty: Difficulty;
+  /** APUSH skill tag. Null when the question data has no tag yet. */
+  skill?: SkillTag | null;
+  /** APUSH theme tag. Null when the question data has no tag yet. */
+  theme?: ThemeTag | null;
+}
+
+export interface QuizLaunch {
+  id: number;
+  units: string[];
+  skill?: SkillTag | null;
+  theme?: ThemeTag | null;
+  returnTo?: AppTab | null;
 }
 
 export interface QuestionLog {
@@ -106,19 +120,15 @@ export const CATEGORIES: Category[] = [
   'Other',
 ];
 
-export const ADMIN_EMAIL = 'youjialiu2009@gmail.com';
+export const ADMIN_EMAILS = ['youjialiu2009@gmail.com', 'edwardyjliu@gmail.com'];
 export const ADMIN_UID = 'Le4tIt0AR6ZkzCRI3y4lylSKkeQ2';
 
 export function isUserAdmin(email?: string | null, uid?: string | null): boolean {
-  return email === ADMIN_EMAIL || uid === ADMIN_UID;
+  return (email ? ADMIN_EMAILS.includes(email) : false) || uid === ADMIN_UID;
 }
 
 export const AI_MODEL_OPTIONS = [
-  { id: 'standard', label: 'Gemini (Primary)' },
-  { id: 'backup_1', label: 'Backup Key 1' },
-  { id: 'backup_2', label: 'Backup Key 2' },
-  { id: 'backup_3', label: 'Backup Key 3' },
-  { id: 'backup_4', label: 'Backup Key 4' },
-  { id: 'gemma-4-31b', label: 'Gemma-4-31b (OpenRouter)' },
-  { id: 'gpt-oss', label: 'GPT-OSS (OpenRouter)' },
+  { id: 'standard', label: 'Auto (Groq, then OpenRouter)' },
+  { id: 'openrouter', label: 'OpenRouter free models' },
+  { id: 'groq', label: 'Groq free models' },
 ] as const;

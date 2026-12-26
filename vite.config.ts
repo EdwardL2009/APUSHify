@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'APUSHify',
         short_name: 'APUSHify',
         description: 'AP US History study companion covering Units 1–9',
-        theme_color: '#800000',
-        background_color: '#f8fafc',
+        theme_color: '#7A2E3A',
+        background_color: '#F7F7F7',
         display: 'standalone',
         icons: [
           {

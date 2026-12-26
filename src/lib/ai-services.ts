@@ -1,5 +1,13 @@
 import { Flashcard, Question } from '../types';
 import { normalizeCategory, normalizeDifficulty, normalizeUnit } from './utils';
+import {
+  SKILL_TAGS,
+  THEME_TAGS,
+  normalizeSkillTag,
+  normalizeThemeTag,
+  type SkillTag,
+  type ThemeTag,
+} from './progress';
 
 const SchemaType = {
   STRING: 'STRING',
@@ -17,6 +25,58 @@ function extractJsonString(text: string): string {
   const jsonBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (jsonBlock?.[1]) return jsonBlock[1].trim();
   return text.trim();
+}
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function isSingleItem(value: any, hint: 'questions' | 'flashcards'): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (hint === 'questions') {
+    return Boolean((value.text || value.question || value.prompt) && (value.options || value.choices));
+  }
+  return Boolean(
+    (value.front || value.question || value.term || value.concept) &&
+      (value.back || value.answer || value.definition)
+  );
+}
+
+function extractItems(parsed: any, hint: 'questions' | 'flashcards'): any[] {
+  if (Array.isArray(parsed)) return parsed;
+  if (!parsed || typeof parsed !== 'object') return [];
+
+  // Some free models return one item object instead of a list.
+  if (isSingleItem(parsed, hint)) return [parsed];
+
+  // A single item wrapped under a named key, for example { flashcard: {...} }.
+  const wrappedKeys = [
+    hint,
+    'card',
+    'cards',
+    'flashcard',
+    'flashcards',
+    'question',
+    'questions',
+    'item',
+    'items',
+    'data',
+    'result',
+    'results',
+  ];
+  for (const key of wrappedKeys) {
+    if (isSingleItem(parsed[key], hint)) return [parsed[key]];
+  }
+
+  // A list of items under a named key or an object array.
+  const listKeys = [hint, 'cards', 'flashcards', 'items', 'data', 'results', 'quiz'];
+  for (const key of listKeys) {
+    if (Array.isArray(parsed[key])) return parsed[key];
+  }
+  const anyArray = Object.entries(parsed).find(
+    ([key, value]) => key !== 'options' && key !== 'choices' && Array.isArray(value)
+  );
+  return anyArray ? (anyArray[1] as any[]) : [];
 }
 
 function safeParseArray(text: string, hint: 'questions' | 'flashcards'): any[] {
@@ -42,20 +102,7 @@ function safeParseArray(text: string, hint: 'questions' | 'flashcards'): any[] {
     }
   }
 
-  let items: any[] = [];
-  if (Array.isArray(parsed)) {
-    items = parsed;
-  } else if (parsed && typeof parsed === 'object') {
-    const arrayProp = [hint, 'cards', 'items', 'data', 'results', 'quiz'].find((k) =>
-      Array.isArray(parsed[k])
-    );
-    if (arrayProp) {
-      items = parsed[arrayProp];
-    } else {
-      const anyArray = Object.values(parsed).find((v) => Array.isArray(v));
-      if (Array.isArray(anyArray)) items = anyArray;
-    }
-  }
+  const items = extractItems(parsed, hint);
 
   if (hint === 'questions') {
     return items
@@ -96,6 +143,8 @@ function safeParseArray(text: string, hint: 'questions' | 'flashcards'): any[] {
           unit: normalizeUnit(item.unit || item.period),
           category: normalizeCategory(item.category || item.theme),
           difficulty: normalizeDifficulty(item.difficulty),
+          skill: normalizeSkillTag(item.skill ?? item.skillTag ?? item.skill_tag),
+          theme: normalizeThemeTag(item.themeTag ?? item.theme_tag ?? item.theme),
         };
       })
       .filter((q): q is Question => q !== null);
@@ -118,7 +167,7 @@ function safeParseArray(text: string, hint: 'questions' | 'flashcards'): any[] {
 }
 
 async function callAIApi(payload: {
-  model: string;
+  model?: string;
   contents: Array<{ role: string; parts: Array<{ text: string }> }>;
   generationConfig?: Record<string, unknown>;
   modelSelection?: string;
@@ -143,7 +192,7 @@ async function callAIApi(payload: {
   return data;
 }
 
-export const OFFLINE_QUESTIONS: Question[] = [
+const OFFLINE_QUESTIONS_BASE: Question[] = [
   {
     id: 'off_q1',
     text: 'Which of the following was a primary consequence of the Columbian Exchange on the Americas?',
@@ -387,6 +436,30 @@ export const OFFLINE_QUESTIONS: Question[] = [
   },
 ];
 
+const OFFLINE_QUESTION_TAGS: Record<string, { skill: SkillTag; theme: ThemeTag }> = {
+  off_q1: { skill: 'causation', theme: 'geography_and_the_environment' },
+  off_q2: { skill: 'context', theme: 'work_exchange_and_technology' },
+  off_q3: { skill: 'continuity_and_change', theme: 'social_structures' },
+  off_q4: { skill: 'causation', theme: 'american_and_national_identity' },
+  off_q5: { skill: 'comparison', theme: 'politics_and_power' },
+  off_q6: { skill: 'causation', theme: 'social_structures' },
+  off_q7: { skill: 'context', theme: 'politics_and_power' },
+  off_q8: { skill: 'context', theme: 'politics_and_power' },
+  off_q9: { skill: 'continuity_and_change', theme: 'american_and_national_identity' },
+  off_q10: { skill: 'context', theme: 'work_exchange_and_technology' },
+  off_q11: { skill: 'continuity_and_change', theme: 'politics_and_power' },
+  off_q12: { skill: 'context', theme: 'america_in_the_world' },
+  off_q13: { skill: 'context', theme: 'social_structures' },
+  off_q14: { skill: 'context', theme: 'work_exchange_and_technology' },
+  off_q15: { skill: 'context', theme: 'politics_and_power' },
+  off_q16: { skill: 'comparison', theme: 'politics_and_power' },
+};
+
+export const OFFLINE_QUESTIONS: Question[] = OFFLINE_QUESTIONS_BASE.map((question) => ({
+  ...question,
+  ...(OFFLINE_QUESTION_TAGS[question.id] ?? { skill: null, theme: null }),
+}));
+
 export const OFFLINE_FLASHCARDS: Array<Omit<Flashcard, 'userId' | 'createdAt'>> = [
   {
     id: 'off_fc1',
@@ -502,13 +575,29 @@ export const OFFLINE_FLASHCARDS: Array<Omit<Flashcard, 'userId' | 'createdAt'>> 
   },
 ];
 
-function getOfflineQuestions(selectedPeriods: string[], count: number, excludeTexts: string[]): Question[] {
+export interface QuestionTagFilter {
+  skill?: SkillTag | null;
+  theme?: ThemeTag | null;
+}
+
+function getOfflineQuestions(
+  selectedPeriods: string[],
+  count: number,
+  excludeTexts: string[],
+  tagFilter?: QuestionTagFilter
+): Question[] {
   let pool = OFFLINE_QUESTIONS.filter((q) => !excludeTexts.includes(q.text));
   if (selectedPeriods.length > 0) {
     const unitMatched = pool.filter((q) => selectedPeriods.includes(q.unit));
     if (unitMatched.length > 0) pool = unitMatched;
   }
+
+  const hasTagFilter = Boolean(tagFilter?.skill || tagFilter?.theme);
+  if (tagFilter?.skill) pool = pool.filter((q) => q.skill === tagFilter.skill);
+  if (tagFilter?.theme) pool = pool.filter((q) => q.theme === tagFilter.theme);
+
   if (pool.length === 0) {
+    if (hasTagFilter) return [];
     const unitMatched =
       selectedPeriods.length > 0
         ? OFFLINE_QUESTIONS.filter((q) => selectedPeriods.includes(q.unit))
@@ -550,8 +639,9 @@ export const aiService = {
     selectedPeriods: string[],
     count: number = 5,
     excludeQuestions: string[] = [],
-    modelSelection?: string
-  ): Promise<{ questions: Question[]; isOfflineFallback: boolean }> {
+    modelSelection?: string,
+    tagFilter?: QuestionTagFilter
+  ): Promise<{ questions: Question[]; isOfflineFallback: boolean; fallbackReason?: string }> {
     try {
       const unitHint =
         selectedPeriods.length > 0
@@ -559,29 +649,35 @@ export const aiService = {
           : 'Cover a balanced mix across APUSH Units 1–9.';
       const excludeInstruction =
         excludeQuestions.length > 0
-          ? `\nDo NOT repeat or closely paraphrase any of these already-used questions:\n${excludeQuestions.map((q) => `- ${q}`).join('\n')}`
+          ? `\nDo not repeat or closely paraphrase these used questions:\n${excludeQuestions.map((q) => `- ${q}`).join('\n')}`
           : '';
+      const skillOptions = SKILL_TAGS.map((tag) => `"${tag}"`).join(', ');
+      const themeOptions = THEME_TAGS.map((tag) => `"${tag}"`).join(', ');
+      const focusInstruction = `${tagFilter?.skill ? `\n- Every question must use skill tag "${tagFilter.skill}".` : ''}${tagFilter?.theme ? `\n- Every question must use theme tag "${tagFilter.theme}".` : ''}`;
 
-      const prompt = `Generate exactly ${count} AP US History (APUSH) multiple-choice questions based on the study notes below.
+      const prompt = `Generate exactly ${count} APUSH multiple-choice questions from the study notes below.
 ${unitHint}
-Requirements for every question:
+Return a JSON object {"questions": [...]} with all ${count} questions. Do not return one question alone.
+Each question needs:
 - "text": Clear APUSH-style historical prompt
-- "options": Array of exactly 4 plausible answer choices
-- "correctAnswer": Integer index 0, 1, 2, or 3
+- "options": Exactly 4 plausible answer choices
+- "correctAnswer": Index 0, 1, 2, or 3
 - "explanation": Concise, accurate historical explanation
-- "unit": String digit "1" through "9"
-- "category": Must be one of "Domestic Policy", "Foreign Policy", "Acts", "Supreme Court Cases", "Other"
-- "difficulty": Must be either "Simple" or "Challenging"
+- "unit": "1" through "9"
+- "category": One of "Domestic Policy", "Foreign Policy", "Acts", "Supreme Court Cases", "Other"
+- "difficulty": "Simple" or "Challenging"
+- "skill": One of ${skillOptions}
+- "theme": One of ${themeOptions}${focusInstruction}
 ${excludeInstruction}
 
 Study Notes:
 ${noteContent}`;
 
       const result = await callAIApi({
-        model: 'gemini-3.5-flash',
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
+          maxOutputTokens: 4000,
           responseSchema: {
             type: SchemaType.ARRAY,
             items: {
@@ -594,6 +690,8 @@ ${noteContent}`;
                 unit: { type: SchemaType.STRING },
                 category: { type: SchemaType.STRING },
                 difficulty: { type: SchemaType.STRING },
+                skill: { type: SchemaType.STRING },
+                theme: { type: SchemaType.STRING },
               },
               required: [
                 'text',
@@ -603,6 +701,8 @@ ${noteContent}`;
                 'unit',
                 'category',
                 'difficulty',
+                'skill',
+                'theme',
               ],
             },
           },
@@ -611,14 +711,22 @@ ${noteContent}`;
       });
 
       const parsed = safeParseArray(result.text || '[]', 'questions') as Question[];
-      if (parsed.length === 0) {
+      const filtered = tagFilter
+        ? parsed.filter(
+            (q) =>
+              (!tagFilter.skill || q.skill === tagFilter.skill) &&
+              (!tagFilter.theme || q.theme === tagFilter.theme)
+          )
+        : parsed;
+      if (filtered.length === 0) {
         throw new Error('AI returned no valid questions.');
       }
-      return { questions: parsed, isOfflineFallback: false };
-    } catch {
+      return { questions: filtered, isOfflineFallback: false };
+    } catch (err: unknown) {
       return {
-        questions: getOfflineQuestions(selectedPeriods, count, excludeQuestions),
+        questions: getOfflineQuestions(selectedPeriods, count, excludeQuestions, tagFilter),
         isOfflineFallback: true,
+        fallbackReason: getErrorMessage(err),
       };
     }
   },
@@ -629,7 +737,7 @@ ${noteContent}`;
     count: number = 5,
     excludeFronts: string[] = [],
     modelSelection?: string
-  ): Promise<{ cards: Array<Omit<Flashcard, 'userId' | 'createdAt'>>; isOfflineFallback: boolean }> {
+  ): Promise<{ cards: Array<Omit<Flashcard, 'userId' | 'createdAt'>>; isOfflineFallback: boolean; fallbackReason?: string }> {
     try {
       const unitHint =
         selectedPeriods.length > 0
@@ -637,26 +745,27 @@ ${noteContent}`;
           : 'Cover a balanced mix across APUSH Units 1–9.';
       const excludeInstruction =
         excludeFronts.length > 0
-          ? `\nDo NOT repeat any of these concepts already in the deck:\n${excludeFronts.map((f) => `- ${f}`).join('\n')}`
+          ? `\nDo not repeat these concepts already in the deck:\n${excludeFronts.map((f) => `- ${f}`).join('\n')}`
           : '';
 
-      const prompt = `Generate exactly ${count} conceptual AP US History flashcards based on the study notes below.
+      const prompt = `Generate exactly ${count} APUSH flashcards from the study notes below.
 ${unitHint}
-Each card must have:
+Return a JSON object {"flashcards": [...]} with all ${count} cards. Do not return one card alone.
+Each card needs:
 - "front": Key concept, term, event, or analytical prompt
 - "back": Clear, exam-ready definition and historical significance
-- "unit": String digit "1" through "9"
-- "category": Must be one of "Domestic Policy", "Foreign Policy", "Acts", "Supreme Court Cases", "Other"
+- "unit": "1" through "9"
+- "category": One of "Domestic Policy", "Foreign Policy", "Acts", "Supreme Court Cases", "Other"
 ${excludeInstruction}
 
 Study Notes:
 ${noteContent}`;
 
       const result = await callAIApi({
-        model: 'gemini-3.5-flash',
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
+          maxOutputTokens: 3000,
           responseSchema: {
             type: SchemaType.ARRAY,
             items: {
@@ -679,10 +788,11 @@ ${noteContent}`;
         throw new Error('AI returned no valid flashcards.');
       }
       return { cards: parsed, isOfflineFallback: false };
-    } catch {
+    } catch (err: unknown) {
       return {
         cards: getOfflineFlashcards(selectedPeriods, count, excludeFronts),
         isOfflineFallback: true,
+        fallbackReason: getErrorMessage(err),
       };
     }
   },
@@ -696,28 +806,28 @@ ${noteContent}`;
   ): Promise<string> {
     try {
       const result = await callAIApi({
-        model: 'gemini-3.5-flash',
         contents: [
           {
             role: 'user',
             parts: [
               {
-                text: `Provide a concise, high-yield AP US History Deep Dive explaining the historical context and why the correct answer is right (and why the student's chosen answer, if different, is a distractor).
+                text: `Write a concise APUSH Deep Dive with the historical context and why the correct answer is right (and why the student's choice, if different, is a distractor).
 Question: ${question}
 Correct Answer: ${correctAnswer}
 Student Selected: ${userAnswer}
 Brief Explanation: ${context}
-Format with clean Markdown headings or bullet points (under 180 words).`,
+Use clean Markdown headings or bullets (under 180 words).`,
               },
             ],
           },
         ],
+        generationConfig: { maxOutputTokens: 2500 },
         modelSelection,
       });
       if (!result.text) throw new Error('Empty deep dive response');
       return result.text;
     } catch {
-      return `### Historical Deep Dive\n\n**Correct Answer:** ${correctAnswer}\n\n${context}\n\n*Tip for the APUSH Exam:* Pay close attention to periodization and cause-and-effect relationships—distractor choices often shift events into the wrong era or confuse domestic and foreign policy impacts.`;
+      return `**Correct Answer:** ${correctAnswer}\n\n${context}\n\n*Tip for the APUSH Exam:* Pay close attention to periodization and cause-and-effect relationships—distractor choices often shift events into the wrong era or confuse domestic and foreign policy impacts.`;
     }
   },
 };

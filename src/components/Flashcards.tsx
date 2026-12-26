@@ -1,19 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
-import { motion } from 'motion/react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
-  Sparkles,
   RotateCw,
   Plus,
   ChevronLeft,
   ChevronRight,
   X,
-  ChevronDown,
-  Zap,
-  Layers,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  APUSH_UNITS,
   AI_MODEL_OPTIONS,
   Flashcard,
   UserProfile,
@@ -22,12 +17,26 @@ import {
 import { auth, recordStudyActivity } from '../lib/firebase';
 import { loadStudyNotesForUnits } from '../lib/notes-service';
 import { aiService } from '../lib/ai-services';
-import { cn } from '../lib/utils';
 import { haptics } from '../lib/haptics';
-import { GlassButton, GlassPanel } from './ui/glass';
+import { useCalmMode } from '../lib/preferences';
+import { DAILY_GOAL, awardReviewClear, useMarloWallet } from '../lib/tokens';
+import { GlassButton } from './ui/glass';
+import UnitPicker from './UnitPicker';
+import Marlo, { MarloState } from './Marlo';
 
 interface FlashcardsProps {
   userProfile: UserProfile | null;
+}
+
+type DeckCard = Omit<Flashcard, 'userId' | 'createdAt'>;
+
+function deckKeyFor(cards: DeckCard[]): string {
+  const raw = cards.map((card) => `${card.unit}::${card.front}`).join('|');
+  let hash = 5381;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash = ((hash << 5) + hash + raw.charCodeAt(i)) | 0;
+  }
+  return `deck${Math.abs(hash)}_${cards.length}`;
 }
 
 export default function Flashcards({ userProfile }: FlashcardsProps) {
@@ -35,6 +44,7 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
     userProfile?.email ?? auth.currentUser?.email,
     userProfile?.uid ?? auth.currentUser?.uid
   );
+  const wallet = useMarloWallet(userProfile?.uid);
 
   const [modelSelection, setModelSelection] = useState<string>(() => {
     try {
@@ -45,12 +55,20 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
   });
 
   const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
-  const [cards, setCards] = useState<Array<Omit<Flashcard, 'userId' | 'createdAt'>>>([]);
+  const [cards, setCards] = useState<DeckCard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
+  const [revealed, setRevealed] = useState<Set<number>>(new Set());
+  const [marloState, setMarloState] = useState<MarloState>('idle');
+  const [calm] = useCalmMode();
+  const reduceMotion = useReducedMotion();
+  const stillMotion = calm || !!reduceMotion;
 
   const [loading, setLoading] = useState(false);
-  const [cachedCards, setCachedCards] = useState<Array<Omit<Flashcard, 'userId' | 'createdAt'>>>([]);
+  const prefetchRequestRef = useRef(0);
+  const prefetchedForCountRef = useRef(0);
+  const offlineDeckRef = useRef(false);
+  const [cachedCards, setCachedCards] = useState<DeckCard[]>([]);
   const [isPrefetching, setIsPrefetching] = useState(false);
   const [appending, setAppending] = useState(false);
 
@@ -66,26 +84,30 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
   };
 
   const prefetchNextBatch = useCallback(
-    async (existingCards: Array<Omit<Flashcard, 'userId' | 'createdAt'>>, periods: string[]) => {
+    async (existingCards: DeckCard[], periods: string[]) => {
       if (isPrefetching || !auth.currentUser) return;
+      const requestId = ++prefetchRequestRef.current;
       setIsPrefetching(true);
       try {
         const bundle = await loadStudyNotesForUnits(periods);
         const excludeFronts = existingCards.map((c) => c.front);
-        const { cards: nextFive } = await aiService.generateFlashcards(
+        const { cards: nextFive, isOfflineFallback } = await aiService.generateFlashcards(
           bundle.content,
           periods,
           5,
           excludeFronts,
           isAdmin ? modelSelection : undefined
         );
-        if (nextFive.length > 0) {
+        // Drop the result if the deck was closed while this one loaded.
+        if (requestId === prefetchRequestRef.current && !isOfflineFallback && nextFive.length > 0) {
           setCachedCards(nextFive);
         }
       } catch {
         // Silent background prefetch
       } finally {
-        setIsPrefetching(false);
+        if (requestId === prefetchRequestRef.current) {
+          setIsPrefetching(false);
+        }
       }
     },
     [isPrefetching, isAdmin, modelSelection]
@@ -95,11 +117,21 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
     if (!auth.currentUser) return;
     haptics.medium();
     setLoading(true);
+    prefetchRequestRef.current += 1;
+    setIsPrefetching(false);
+    prefetchedForCountRef.current = 0;
+    offlineDeckRef.current = false;
     setCachedCards([]);
+    setRevealed(new Set());
+    setMarloState('idle');
 
     try {
       const bundle = await loadStudyNotesForUnits(selectedPeriods);
-      const { cards: generated, isOfflineFallback } = await aiService.generateFlashcards(
+      const {
+        cards: generated,
+        isOfflineFallback,
+        fallbackReason,
+      } = await aiService.generateFlashcards(
         bundle.content,
         selectedPeriods,
         5,
@@ -112,14 +144,15 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
       setIsFlipped(false);
 
       recordStudyActivity(auth.currentUser.uid, userProfile).catch(() => {});
+      offlineDeckRef.current = isOfflineFallback;
 
       if (isOfflineFallback) {
-        toast.info('Loaded curated offline APUSH flashcards.');
+        toast.info('Using offline cards.', {
+          description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+        });
       } else {
-        toast.success(`Generated ${generated.length} conceptual flashcards.`);
+        toast.success(`Made ${generated.length} cards.`);
       }
-
-      prefetchNextBatch(generated, selectedPeriods);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Could not generate flashcards.');
     } finally {
@@ -128,7 +161,7 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
   };
 
   const handleLoadMore = async () => {
-    if (appending || !auth.currentUser) return;
+    if (appending || isPrefetching || !auth.currentUser) return;
     setAppending(true);
     haptics.tap();
 
@@ -137,15 +170,18 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
       setCards(combined);
       setCachedCards([]);
       setAppending(false);
-      toast.success(`Appended ${cachedCards.length} flashcards instantly!`);
-      prefetchNextBatch(combined, selectedPeriods);
+      toast.success(`Added ${cachedCards.length} more cards.`);
       return;
     }
 
     try {
       const bundle = await loadStudyNotesForUnits(selectedPeriods);
       const excludeFronts = cards.map((c) => c.front);
-      const { cards: generated } = await aiService.generateFlashcards(
+      const {
+        cards: generated,
+        isOfflineFallback,
+        fallbackReason,
+      } = await aiService.generateFlashcards(
         bundle.content,
         selectedPeriods,
         5,
@@ -154,18 +190,44 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
       );
       const combined = [...cards, ...generated];
       setCards(combined);
-      toast.success(`Appended ${generated.length} new flashcards.`);
-      prefetchNextBatch(combined, selectedPeriods);
+      offlineDeckRef.current = isOfflineFallback;
+      if (isOfflineFallback) {
+        toast.info('Using offline cards.', {
+          description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+        });
+      } else {
+        toast.success(`Added ${generated.length} more cards.`);
+      }
     } catch {
-      toast.error('Failed to append more cards.');
+      toast.error('Could not add more cards.');
     } finally {
       setAppending(false);
     }
   };
 
+  // Prefetch the next 5 cards when 3 remain in the deck (card 3 of 5),
+  // so short reviews do not fetch an extra batch.
+  useEffect(() => {
+    if (loading || isPrefetching || offlineDeckRef.current) return;
+    if (cards.length === 0 || cachedCards.length > 0) return;
+    if (cards.length - currentIndex > 3) return;
+    if (prefetchedForCountRef.current === cards.length) return;
+    prefetchedForCountRef.current = cards.length;
+    prefetchNextBatch(cards, selectedPeriods);
+  }, [
+    loading,
+    isPrefetching,
+    cards,
+    currentIndex,
+    cachedCards.length,
+    selectedPeriods,
+    prefetchNextBatch,
+  ]);
+
   const nextCard = useCallback(() => {
     if (cards.length === 0) return;
     haptics.tap();
+    setMarloState('idle');
     setIsFlipped(false);
     setTimeout(() => {
       setCurrentIndex((i) => (i + 1) % cards.length);
@@ -175,6 +237,7 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
   const prevCard = useCallback(() => {
     if (cards.length === 0) return;
     haptics.tap();
+    setMarloState('idle');
     setIsFlipped(false);
     setTimeout(() => {
       setCurrentIndex((i) => (i - 1 + cards.length) % cards.length);
@@ -183,14 +246,49 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
 
   const toggleFlip = useCallback(() => {
     haptics.tap();
+
+    if (!isFlipped) {
+      const currentCard = cards[currentIndex];
+      if (currentCard) {
+        const nextRevealed = new Set(revealed);
+        nextRevealed.add(currentIndex);
+        setRevealed(nextRevealed);
+
+        // A review clear means the learner saw the back of every card in a 5+ deck.
+        if (nextRevealed.size >= cards.length && cards.length >= DAILY_GOAL) {
+          const earned = awardReviewClear(
+            userProfile?.uid,
+            deckKeyFor(cards),
+            cards.length
+          );
+          if (earned > 0) {
+            setMarloState('happy');
+            toast.success(`Deck reviewed. +${earned} tokens`, {
+              description: 'You saw every card in this deck.',
+            });
+          } else {
+            setMarloState('thinking');
+          }
+        } else {
+          setMarloState('thinking');
+        }
+      }
+    } else {
+      setMarloState('idle');
+    }
+
     setIsFlipped((f) => !f);
-  }, []);
+  }, [isFlipped, cards, currentIndex, revealed, userProfile?.uid]);
 
   // Keyboard support for desktop (Space to flip, Left/Right arrows to step)
   useEffect(() => {
     if (cards.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
         return;
       }
       if (e.key === ' ') {
@@ -215,247 +313,161 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
 
   if (loading) {
     return (
-      <div className="min-h-[65dvh] flex flex-col items-center justify-center text-center px-4">
-        <GlassPanel className="p-8 sm:p-10 max-w-md w-full space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-primary/15 text-primary flex items-center justify-center mx-auto animate-pulse">
-            <Layers size={30} />
+      <div className="min-h-[60dvh] flex items-center justify-center px-4">
+        <div className="w-full max-w-sm bg-card border border-border rounded-2xl p-6 sm:p-8 text-center">
+          <div className="flex justify-center mb-4">
+            <Marlo state="thinking" look={wallet.equipped} size={88} hideInCalm />
           </div>
-          <div className="space-y-1.5">
-            <h3 className="text-xl font-heading font-extrabold text-foreground">
-              Building 5 Flashcards
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Distilling key historical terms, acts, and cause-and-effect concepts…
-            </p>
-          </div>
-          <div className="h-2 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-primary to-amber-500 rounded-full"
-              initial={{ width: '12%' }}
-              animate={{ width: '92%' }}
-              transition={{ duration: 3.5, ease: 'easeOut' }}
-            />
-          </div>
-        </GlassPanel>
+          <h2 className="font-heading text-2xl text-foreground">Making your cards</h2>
+          <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
+            Pulling the key terms and ideas from your notes.
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Unit Picker Screen
+  // Unit picker screen
   if (cards.length === 0) {
     return (
-      <div className="space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-2xl sm:text-4xl font-heading font-black text-foreground">
-            Study Cards
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Pick specific APUSH units or review concepts across all periods.
-          </p>
-        </header>
-
-        <GlassPanel className="p-5 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-              Select Units for Deck
-            </h2>
-            <button
-              onClick={() => {
-                haptics.tap();
-                setSelectedPeriods([]);
-              }}
-              className={cn(
-                'px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer',
-                selectedPeriods.length === 0
-                  ? 'liquid-btn-primary'
-                  : 'liquid-glass-subtle text-foreground hover:bg-white/80 dark:hover:bg-white/10'
-              )}
-            >
-              All Periods (1–9)
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {APUSH_UNITS.map((unit) => {
-              const isSelected = selectedPeriods.includes(unit.id);
-              return (
-                <button
-                  key={unit.id}
-                  onClick={() => togglePeriod(unit.id)}
-                  className={cn(
-                    'rounded-2xl p-4 text-left flex items-center gap-3.5 transition-all cursor-pointer border',
-                    isSelected
-                      ? 'bg-primary/12 border-primary/45 text-foreground shadow-sm'
-                      : 'liquid-glass-subtle border-transparent hover:border-black/10 dark:hover:border-white/15'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'w-10 h-10 rounded-xl flex items-center justify-center font-heading font-black text-base shrink-0',
-                      isSelected
-                        ? 'liquid-btn-primary'
-                        : 'bg-black/5 dark:bg-white/10 text-muted-foreground'
-                    )}
-                  >
-                    {unit.id}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground truncate">{unit.theme}</p>
-                    <p className="text-[11px] text-muted-foreground">{unit.era}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {isAdmin && (
-            <div className="liquid-glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-dashed border-primary/30">
-              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <Sparkles size={15} className="text-primary" />
-                <span>Admin AI Model Routing</span>
-              </div>
-              <div className="relative min-w-[220px]">
-                <select
-                  value={modelSelection}
-                  onChange={(e) => handleModelChange(e.target.value)}
-                  className="w-full liquid-glass-subtle rounded-xl py-2 pl-3.5 pr-9 text-xs font-semibold text-foreground appearance-none outline-none cursor-pointer"
-                >
-                  {AI_MODEL_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id} className="bg-background text-foreground">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">
-              {selectedPeriods.length === 0
-                ? 'Active scope: All Periods (Units 1–9)'
-                : `Active scope: Unit${selectedPeriods.length > 1 ? 's' : ''} ${[...selectedPeriods].sort().join(', ')}`}
-            </p>
-            <GlassButton
-              variant="primary"
-              size="lg"
-              onClick={generateDeck}
-              className="w-full sm:w-auto min-w-[220px]"
-            >
-              Generate 5 Cards
-              <Sparkles size={17} />
-            </GlassButton>
-          </div>
-        </GlassPanel>
-      </div>
+      <UnitPicker
+        title="Cards"
+        subtitle="Pick units for a 5-card deck."
+        selectedUnits={selectedPeriods}
+        onToggleUnit={togglePeriod}
+        onSelectAll={() => setSelectedPeriods([])}
+        startLabel="Make 5 cards"
+        onStart={generateDeck}
+        model={
+          isAdmin
+            ? { value: modelSelection, onChange: handleModelChange }
+            : undefined
+        }
+      />
     );
   }
 
   const currentCard = cards[currentIndex];
   const progressPct = ((currentIndex + 1) / cards.length) * 100;
+  const loadingNextBatch = isPrefetching && cachedCards.length === 0;
+  const batchBusy = appending || loadingNextBatch;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-heading font-black text-foreground">
+          <h2 className="font-heading text-2xl sm:text-3xl text-foreground tabular-nums">
             Card {currentIndex + 1}{' '}
-            <span className="text-muted-foreground font-semibold">/ {cards.length}</span>
+            <span className="text-muted-foreground">of {cards.length}</span>
           </h2>
           {cachedCards.length > 0 && (
-            <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
-              <Zap size={11} /> Next 5 cards preloaded
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">5 more ready</p>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <GlassButton variant="glass" size="sm" onClick={handleLoadMore} disabled={appending}>
-            {appending ? <RotateCw size={14} className="animate-spin" /> : <Plus size={14} />}
-            <span>{cachedCards.length > 0 ? 'Add 5 Ready' : 'Load 5 More'}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassButton
+            variant="glass"
+            size="sm"
+            onClick={handleLoadMore}
+            disabled={batchBusy}
+            className="whitespace-nowrap"
+          >
+            {batchBusy ? (
+              <RotateCw size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus size={14} aria-hidden="true" />
+            )}
+            <span>
+              {cachedCards.length > 0
+                ? 'Add 5'
+                : loadingNextBatch
+                  ? 'Loading 5…'
+                  : 'Load 5 more'}
+            </span>
           </GlassButton>
           <GlassButton
             variant="ghost"
             size="sm"
             onClick={() => {
               haptics.tap();
+              prefetchRequestRef.current += 1;
+              prefetchedForCountRef.current = 0;
+              offlineDeckRef.current = false;
+              setIsPrefetching(false);
+              setCachedCards([]);
               setCards([]);
+              setRevealed(new Set());
+              setMarloState('idle');
             }}
+            className="whitespace-nowrap"
           >
-            <X size={15} /> Exit
+            <X size={15} aria-hidden="true" /> Exit
           </GlassButton>
         </div>
       </div>
 
-      {/* 3D Flip Card */}
-      <div className="perspective-1200 h-[360px] sm:h-[420px] w-full">
+      {/* Flip card */}
+      <div className="perspective-1200 h-[360px] sm:h-[400px] w-full">
         <motion.div
           onClick={toggleFlip}
           animate={{ rotateY: isFlipped ? 180 : 0 }}
-          transition={{ type: 'spring', stiffness: 260, damping: 22 }}
+          transition={stillMotion ? { duration: 0 } : { duration: 0.25, ease: 'easeInOut' }}
           className="relative w-full h-full preserve-3d cursor-pointer select-none"
         >
-          {/* Front */}
-          <div className="absolute inset-0 backface-hidden liquid-glass rounded-[2rem] p-6 sm:p-10 flex flex-col items-center justify-between text-center">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-primary/12 text-primary text-[11px] font-bold uppercase tracking-wider">
-                Unit {currentCard.unit}
-              </span>
-              <span className="liquid-glass-subtle px-3 py-1 rounded-full text-[11px] font-semibold text-muted-foreground">
-                {currentCard.category}
-              </span>
-            </div>
+          <div className="absolute inset-0 backface-hidden bg-card border border-border rounded-2xl p-6 sm:p-9 flex flex-col items-center justify-between text-center">
+            <p className="text-xs font-medium text-muted-foreground tabular-nums">
+              Unit {currentCard.unit} · {currentCard.category}
+            </p>
 
-            <h3 className="text-xl sm:text-3xl font-heading font-extrabold text-foreground leading-snug max-w-lg">
+            <h3 className="font-serif text-2xl sm:text-3xl leading-snug text-foreground max-w-lg">
               {currentCard.front}
             </h3>
 
-            <span className="liquid-glass-subtle px-4 py-2 rounded-full text-xs font-semibold text-primary inline-flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1.5">
               <RotateCw size={13} /> Tap or press Space to flip
             </span>
           </div>
 
-          {/* Back */}
           <div
             style={{ transform: 'rotateY(180deg)' }}
-            className="absolute inset-0 backface-hidden rounded-[2rem] p-6 sm:p-10 flex flex-col items-center justify-between text-center bg-gradient-to-br from-primary via-primary-soft to-primary-dark text-white border border-white/25 shadow-2xl"
+            className="absolute inset-0 backface-hidden rounded-2xl p-6 sm:p-9 flex flex-col items-center justify-between text-center bg-accent-fill text-white"
           >
-            <span className="px-3.5 py-1 rounded-full bg-white/20 text-white text-[11px] font-bold uppercase tracking-widest">
-              Key Takeaway • Unit {currentCard.unit}
-            </span>
+            <p className="text-xs font-medium text-white/90 tabular-nums">Unit {currentCard.unit}</p>
 
             <p className="text-base sm:text-xl font-medium text-white leading-relaxed max-w-lg">
               {currentCard.back}
             </p>
 
-            <span className="text-xs font-semibold text-white/75 inline-flex items-center gap-2">
-              <RotateCw size={13} /> Tap to see concept
+            <span className="text-xs font-medium text-white/90 inline-flex items-center gap-1.5">
+              <RotateCw size={13} /> Tap to go back
             </span>
           </div>
         </motion.div>
       </div>
 
-      {/* Controls & Progress */}
-      <div className="flex items-center gap-4">
+      {/* Phone: Marlo sits in the page flow so he never covers the card */}
+      <div className="lg:hidden flex justify-end">
+        <Marlo look={wallet.equipped} state={marloState} size={76} hideInCalm />
+      </div>
+
+      {/* Controls & progress */}
+      <div className="flex items-center gap-3">
         <GlassButton
           variant="glass"
           onClick={prevCard}
           aria-label="Previous card"
-          className="w-12 h-12 p-0 rounded-2xl shrink-0"
+          className="w-11 h-11 p-0 rounded-full shrink-0"
         >
-          <ChevronLeft size={22} />
+          <ChevronLeft size={20} />
         </GlassButton>
 
-        <div className="flex-1 h-2.5 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+        <div className="flex-1 h-1.5 rounded-full bg-accent-track overflow-hidden">
           <motion.div
-            className="h-full bg-gradient-to-r from-primary to-amber-500 rounded-full"
+            className="h-full bg-accent-fill rounded-full"
             animate={{ width: `${progressPct}%` }}
-            transition={{ duration: 0.3 }}
+            transition={stillMotion ? { duration: 0 } : { duration: 0.25 }}
           />
         </div>
 
@@ -463,9 +475,9 @@ export default function Flashcards({ userProfile }: FlashcardsProps) {
           variant="glass"
           onClick={nextCard}
           aria-label="Next card"
-          className="w-12 h-12 p-0 rounded-2xl shrink-0"
+          className="w-11 h-11 p-0 rounded-full shrink-0"
         >
-          <ChevronRight size={22} />
+          <ChevronRight size={20} />
         </GlassButton>
       </div>
     </div>

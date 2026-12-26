@@ -7,7 +7,7 @@ export function Toaster({ isDark, ...props }: ToasterProps & { isDark?: boolean 
       toastOptions={{
         classNames: {
           toast:
-            'liquid-glass !rounded-2xl !border !border-white/40 dark:!border-white/15 !text-foreground !shadow-xl',
+            '!rounded-xl !border !border-border !bg-card !text-foreground !shadow-none',
           title: '!font-semibold !text-sm',
           description: '!text-xs !text-muted-foreground',
         },

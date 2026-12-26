@@ -1,67 +1,156 @@
-import { useRef } from 'react';
-import { Home, ClipboardCheck, Layers, LineChart, UserCircle, Sun, Moon } from 'lucide-react';
-import { motion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { Home, ClipboardCheck, Layers, TrendingUp, UserCircle, Sun, Moon } from 'lucide-react';
+import { motion, type Transition } from 'motion/react';
 import { AppTab } from '../types';
 import { cn } from '../lib/utils';
 import { haptics } from '../lib/haptics';
+import { useStillMotion } from '../lib/preferences';
 import Logo from './Logo';
-import { LiquidGlassBackdrop } from './ui/glass';
 
 interface NavigationProps {
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
   isDark: boolean;
   toggleTheme: () => void;
-  streak?: number;
 }
 
 const NAV_ITEMS: Array<{ id: AppTab; label: string; icon: typeof Home }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'mcq', label: 'Practice', icon: ClipboardCheck },
   { id: 'flashcards', label: 'Cards', icon: Layers },
-  { id: 'progress', label: 'Growth', icon: LineChart },
-  { id: 'profile', label: 'Profile', icon: UserCircle },
+  { id: 'progress', label: 'Progress', icon: TrendingUp },
+  { id: 'profile', label: 'Me', icon: UserCircle },
 ];
+
+interface PillRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Measures the active tab button relative to the nav container. Both boxes
+ * move together when the page scrolls, so the result never depends on scroll.
+ */
+function useActivePillRect<T extends HTMLElement>(
+  activeTab: AppTab,
+  containerRef: RefObject<T | null>
+): PillRect | null {
+  const [rect, setRect] = useState<PillRect | null>(null);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const button = container.querySelector<HTMLElement>(`[data-nav-item="${activeTab}"]`);
+      const containerRect = container.getBoundingClientRect();
+      const buttonRect = button?.getBoundingClientRect();
+      // Hidden navs report zero size. Drop the rect so the pill mounts in
+      // place (instead of sliding in) when the nav becomes visible again.
+      if (!buttonRect || containerRect.width === 0 || buttonRect.width === 0) {
+        setRect(null);
+        return;
+      }
+      const next: PillRect = {
+        x: buttonRect.left - containerRect.left - container.clientLeft,
+        y: buttonRect.top - containerRect.top - container.clientTop,
+        width: buttonRect.width,
+        height: buttonRect.height,
+      };
+      setRect((prev) =>
+        prev &&
+        prev.x === next.x &&
+        prev.y === next.y &&
+        prev.width === next.width &&
+        prev.height === next.height
+          ? prev
+          : next
+      );
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [activeTab, containerRef]);
+
+  return rect;
+}
+
+/** One persistent pill that slides inside its own nav container. */
+function ActivePill({
+  rect,
+  transition,
+  instant,
+}: {
+  rect: PillRect | null;
+  transition: Transition;
+  instant: boolean;
+}) {
+  if (!rect) return null;
+  if (instant) {
+    return (
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 rounded-full bg-accent-fill"
+        style={{
+          width: rect.width,
+          height: rect.height,
+          transform: `translate(${rect.x}px, ${rect.y}px)`,
+        }}
+      />
+    );
+  }
+  return (
+    <motion.span
+      aria-hidden="true"
+      className="pointer-events-none absolute left-0 top-0 rounded-full bg-accent-fill"
+      initial={false}
+      animate={{ x: rect.x, y: rect.y, width: rect.width, height: rect.height }}
+      transition={transition}
+    />
+  );
+}
 
 export default function Navigation({
   activeTab,
   setActiveTab,
   isDark,
   toggleTheme,
-  streak = 0,
 }: NavigationProps) {
+  const stillMotion = useStillMotion();
   const sidebarRef = useRef<HTMLDivElement>(null);
-  const mobileDockRef = useRef<HTMLElement>(null);
+  const taskbarRef = useRef<HTMLElement>(null);
+  const sidebarPill = useActivePillRect(activeTab, sidebarRef);
+  const taskbarPill = useActivePillRect(activeTab, taskbarRef);
+
+  // Springy slide for the active pill; the slight overshoot gives it a soft morph.
+  const pillTransition: Transition = stillMotion
+    ? { duration: 0 }
+    : { type: 'spring', stiffness: 520, damping: 33, mass: 0.6 };
+  const iconTransition: Transition = stillMotion
+    ? { duration: 0 }
+    : { type: 'spring', stiffness: 650, damping: 26, mass: 0.5 };
 
   const handleSelect = (tab: AppTab) => {
-    if (tab !== activeTab) {
-      haptics.tap();
-      setActiveTab(tab);
-    }
+    if (tab !== activeTab) haptics.tap();
+    setActiveTab(tab);
   };
 
   return (
     <>
-      {/* Desktop / Large Tablet Left Liquid Glass Sidebar */}
-      <aside className="hidden lg:flex flex-col justify-between w-64 shrink-0 p-4 sticky top-0 h-dvh">
-        <div
-          ref={sidebarRef}
-          className="liquid-glass rounded-[2rem] h-full p-5 flex flex-col justify-between"
-        >
-          <LiquidGlassBackdrop
-            targetRef={sidebarRef}
-            bezelWidth={28}
-            glassThickness={110}
-            ior={1.7}
-            refractionScale={1.45}
-            blurAmount={0.45}
-            chromaticAberration={7}
-          />
-          <div className="space-y-8 relative z-10">
-            <div className="px-2 pt-1">
-              <Logo size="md" />
-            </div>
+      {/* Desktop sidebar: paper surface, maroon active pill. */}
+      <aside className="hidden lg:flex w-60 shrink-0 border-r border-border bg-card sticky top-0 h-dvh flex-col justify-between p-5">
+        <div>
+          <div className="px-2 pb-7 pt-1">
+            <Logo size="md" />
+          </div>
 
+          <div ref={sidebarRef} className="relative">
+            <ActivePill rect={sidebarPill} transition={pillTransition} instant={stillMotion} />
             <nav className="space-y-1.5" aria-label="Primary">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -69,103 +158,86 @@ export default function Navigation({
                 return (
                   <button
                     key={item.id}
+                    type="button"
+                    data-nav-item={item.id}
                     onClick={() => handleSelect(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'relative w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl text-sm font-semibold transition-colors cursor-pointer outline-none',
+                      'relative w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                       isActive
-                        ? 'text-primary dark:text-white'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-white/25 dark:hover:bg-white/5'
+                        ? 'text-white font-semibold'
+                        : 'text-muted-foreground font-medium hover:text-foreground hover:bg-[var(--flat-fill)]'
                     )}
                   >
-                    {isActive && (
-                      <motion.div
-                        layoutId="desktop-nav-pill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="absolute inset-0 rounded-2xl liquid-nav-pill"
-                      />
-                    )}
-                    <Icon size={20} strokeWidth={isActive ? 2.5 : 2} className="relative z-10" />
+                    <motion.span
+                      className="relative z-10 inline-flex"
+                      initial={false}
+                      animate={{ scale: isActive ? 1.06 : 1 }}
+                      transition={iconTransition}
+                    >
+                      <Icon size={19} strokeWidth={isActive ? 2.2 : 1.9} aria-hidden="true" />
+                    </motion.span>
                     <span className="relative z-10">{item.label}</span>
                   </button>
                 );
               })}
             </nav>
           </div>
-
-          <div className="space-y-3 pt-4 border-t border-black/5 dark:border-white/10 relative z-10">
-            <div className="liquid-glass-subtle rounded-2xl px-4 py-3 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Study Streak
-                </p>
-                <p className="text-base font-heading font-extrabold text-foreground">
-                  {streak} {streak === 1 ? 'Day' : 'Days'}
-                </p>
-              </div>
-              <span className="text-xl" aria-hidden="true">
-                🔥
-              </span>
-            </div>
-
-            <button
-              onClick={() => {
-                haptics.tap();
-                toggleTheme();
-              }}
-              className="w-full liquid-glass-subtle rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-foreground hover:bg-white/80 dark:hover:bg-white/10 transition cursor-pointer"
-            >
-              <span>{isDark ? 'Dark Glass' : 'Light Glass'}</span>
-              {isDark ? <Sun size={16} className="text-amber-400" /> : <Moon size={16} className="text-primary" />}
-            </button>
-          </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            haptics.tap();
+            toggleTheme();
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-[var(--flat-fill)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+          <span>{isDark ? 'Light mode' : 'Dark mode'}</span>
+        </button>
       </aside>
 
-      {/* Mobile & Tablet Floating Bottom Liquid Glass Dock (iOS 26 Capsule) */}
-      <div className="lg:hidden fixed bottom-safe left-1/2 -translate-x-1/2 w-full max-w-lg px-4 z-50 pointer-events-none">
+      {/* Mobile taskbar: floating frosted glass pill with a sliding active pill. */}
+      <div
+        className="lg:hidden fixed inset-x-0 bottom-0 z-50 px-4 pointer-events-none"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
         <nav
-          ref={mobileDockRef}
+          ref={taskbarRef}
           aria-label="Mobile navigation"
-          className="liquid-dock rounded-[2rem] px-2 py-1.5 flex items-center justify-between pointer-events-auto"
+          className="taskbar-glass pointer-events-auto relative mx-auto flex max-w-md items-center rounded-full p-1.5"
         >
-          <LiquidGlassBackdrop
-            targetRef={mobileDockRef}
-            bezelWidth={28}
-            glassThickness={120}
-            ior={1.75}
-            refractionScale={1.5}
-            blurAmount={0.4}
-            specularOpacity={0.8}
-            chromaticAberration={8}
-          />
+          <ActivePill rect={taskbarPill} transition={pillTransition} instant={stillMotion} />
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
+                data-nav-item={item.id}
                 onClick={() => handleSelect(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'relative z-10 flex-1 flex flex-col items-center justify-center py-2 rounded-2xl transition-colors cursor-pointer outline-none',
-                  isActive ? 'text-primary dark:text-white' : 'text-foreground/80 hover:text-foreground'
+                  'relative flex-1 min-w-0 min-h-[50px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
+                  isActive
+                    ? 'text-white'
+                    : 'text-[var(--dock-muted)] hover:text-foreground'
                 )}
               >
-                {isActive && (
-                  <motion.div
-                    layoutId="mobile-nav-pill"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-x-1 inset-y-0.5 rounded-[1.5rem] liquid-nav-pill"
-                  />
-                )}
-                <Icon
-                  size={20}
-                  strokeWidth={isActive ? 2.5 : 1.9}
-                  className={cn('relative z-10 transition-transform', isActive && 'scale-105')}
-                />
+                <motion.span
+                  className="relative z-10 inline-flex"
+                  initial={false}
+                  animate={{ scale: isActive ? 1.08 : 1 }}
+                  transition={iconTransition}
+                >
+                  <Icon size={19} strokeWidth={isActive ? 2.2 : 1.8} aria-hidden="true" />
+                </motion.span>
                 <span
                   className={cn(
-                    'relative z-10 text-[10px] font-bold mt-0.5 tracking-tight',
-                    isActive ? 'opacity-100' : 'opacity-80'
+                    'relative z-10 text-[10px] leading-none',
+                    isActive ? 'font-semibold' : 'font-medium'
                   )}
                 >
                   {item.label}

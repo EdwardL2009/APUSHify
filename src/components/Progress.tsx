@@ -1,230 +1,268 @@
-import { useMemo } from 'react';
-import { motion } from 'motion/react';
-import { Award, ClipboardCheck, TrendingUp, Target } from 'lucide-react';
-import { APUSH_UNITS, CATEGORIES, UserProfile } from '../types';
+import { useCallback, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ChevronRight, Coins, Flame } from 'lucide-react';
+import { APUSH_UNITS, UserProfile } from '../types';
 import { cn } from '../lib/utils';
-import { GlassPanel, ProgressRing } from './ui/glass';
+import { haptics } from '../lib/haptics';
+import { GlassPanel } from './ui/glass';
+import DiagnosticSheet from './DiagnosticSheet';
+import { useMarloWallet } from '../lib/tokens';
+import {
+  computeUnitDiagnostics,
+  countDueForUnit,
+  getLevelInfo,
+  summarizeProgress,
+  useProgress,
+  type SkillTag,
+  type ThemeTag,
+} from '../lib/progress';
 
-export default function Progress({ userProfile }: { userProfile: UserProfile | null }) {
-  const stats = userProfile?.stats;
+interface ProgressProps {
+  userProfile: UserProfile | null;
+  onLaunchQuiz: (launch: {
+    unitId: string;
+    skill?: SkillTag | null;
+    theme?: ThemeTag | null;
+  }) => void;
+  lockedUnitIds?: string[];
+}
 
-  const totalQuestions = stats?.totalQuestions ?? 0;
-  const correctQuestions = stats?.correctQuestions ?? 0;
-  const overallAccuracy =
-    totalQuestions > 0 ? Math.round((correctQuestions / totalQuestions) * 100) : 0;
+export default function Progress({
+  userProfile,
+  onLaunchQuiz,
+  lockedUnitIds = [],
+}: ProgressProps) {
+  const wallet = useMarloWallet(userProfile?.uid);
+  const state = useProgress(userProfile?.uid);
+  const reduceMotion = useReducedMotion();
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
 
-  const unitMetrics = useMemo(() => {
-    return APUSH_UNITS.map((unit) => {
-      const data = stats?.unitsProgress?.[unit.id] || { correct: 0, total: 0 };
-      const percentage = data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0;
-      return {
-        id: unit.id,
-        theme: unit.theme,
-        era: unit.era,
-        correct: data.correct,
-        total: data.total,
-        percentage,
-      };
-    });
-  }, [stats]);
+  const summary = useMemo(() => summarizeProgress(state), [state]);
 
-  const categoryMetrics = useMemo(() => {
-    return CATEGORIES.map((cat) => {
-      const underscoreKey = cat.replace(/ /g, '_');
-      const data =
-        stats?.categoriesProgress?.[underscoreKey] ||
-        stats?.categoriesProgress?.[cat] || { correct: 0, total: 0 };
-      const percentage = data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0;
-      return {
-        name: cat,
-        correct: data.correct,
-        total: data.total,
-        percentage,
-      };
-    });
-  }, [stats]);
+  const unitSummaries = useMemo(
+    () =>
+      APUSH_UNITS.map((unit) => {
+        const xp = state.xpByUnit[unit.id] ?? 0;
+        return {
+          unit,
+          xp,
+          levelInfo: getLevelInfo(xp),
+          due: countDueForUnit(state, unit.id),
+          locked: lockedUnitIds.includes(unit.id),
+        };
+      }),
+    [state, lockedUnitIds]
+  );
 
-  const recommendation = useMemo(() => {
-    const practicedUnits = unitMetrics
-      .filter((u) => u.total > 0)
-      .sort((a, b) => a.percentage - b.percentage);
-    const practicedCategories = categoryMetrics
-      .filter((c) => c.total > 0)
-      .sort((a, b) => a.percentage - b.percentage);
+  const selected = selectedUnitId
+    ? unitSummaries.find((item) => item.unit.id === selectedUnitId) ?? null
+    : null;
 
-    return {
-      weakestUnit: practicedUnits[0] ?? null,
-      weakestCategory: practicedCategories[0] ?? null,
-    };
-  }, [unitMetrics, categoryMetrics]);
+  const selectedDiagnostics = useMemo(
+    () => (selectedUnitId ? computeUnitDiagnostics(state.history, selectedUnitId) : null),
+    [state.history, selectedUnitId]
+  );
+
+  const openDiagnostics = useCallback((unitId: string) => {
+    setSelectedUnitId(unitId);
+  }, []);
+
+  const closeDiagnostics = useCallback(() => {
+    setSelectedUnitId(null);
+  }, []);
+
+  const launchSkill = useCallback(
+    (tag: SkillTag) => {
+      if (!selectedUnitId) return;
+      haptics.tap();
+      onLaunchQuiz({ unitId: selectedUnitId, skill: tag });
+    },
+    [selectedUnitId, onLaunchQuiz]
+  );
+
+  const launchTheme = useCallback(
+    (tag: ThemeTag) => {
+      if (!selectedUnitId) return;
+      haptics.tap();
+      onLaunchQuiz({ unitId: selectedUnitId, theme: tag });
+    },
+    [selectedUnitId, onLaunchQuiz]
+  );
+
+  const streak = userProfile?.streak ?? 0;
+  const strongest = summary.strongestUnit;
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl sm:text-4xl font-heading font-black text-foreground">
-          Growth & Analytics
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Track accuracy across all 9 APUSH periods and 5 historical categories.
-        </p>
-      </header>
-
-      {/* Top Metrics + Focus Recommendation */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-          <GlassPanel
-            refract={false}
-            className="p-5 sm:p-6 bg-gradient-to-br from-primary/95 to-primary-dark text-white border-white/25 flex flex-col justify-between min-h-[148px]"
-          >
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-              <ClipboardCheck size={20} />
-            </div>
-            <div>
-              <p className="text-3xl sm:text-4xl font-heading font-black leading-none">
-                {totalQuestions}
-              </p>
-              <p className="text-xs font-bold uppercase tracking-wider text-white/80 mt-1.5">
-                Questions Done
-              </p>
-            </div>
-          </GlassPanel>
-
-          <GlassPanel className="p-5 sm:p-6 flex flex-col justify-between min-h-[148px]">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <TrendingUp size={20} />
-            </div>
-            <div>
-              <p className="text-3xl sm:text-4xl font-heading font-black text-emerald-600 dark:text-emerald-400 leading-none">
-                {overallAccuracy}%
-              </p>
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mt-1.5">
-                Overall Accuracy
-              </p>
-            </div>
-          </GlassPanel>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-serif text-3xl sm:text-4xl leading-none text-foreground">
+            Progress
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Earn XP in each unit. Open a unit to see what to review next.
+          </p>
         </div>
 
-        {/* Focus Recommendation */}
-        <GlassPanel className="lg:col-span-7 p-5 sm:p-6 flex flex-col justify-center gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold uppercase tracking-wider w-fit">
-            <Award size={14} /> Focus Recommendation
-          </div>
-
-          {recommendation.weakestUnit || recommendation.weakestCategory ? (
-            <p className="text-sm sm:text-base text-foreground leading-relaxed font-medium">
-              {recommendation.weakestUnit && (
-                <>
-                  Your lowest-accuracy period is{' '}
-                  <span className="font-bold text-primary">
-                    Unit {recommendation.weakestUnit.id} ({recommendation.weakestUnit.percentage}%)
-                  </span>
-                  .{' '}
-                </>
-              )}
-              {recommendation.weakestCategory && (
-                <>
-                  Prioritizing{' '}
-                  <span className="font-bold text-primary">
-                    {recommendation.weakestCategory.name} ({recommendation.weakestCategory.percentage}%)
-                  </span>{' '}
-                  will give you the fastest score boost.
-                </>
-              )}
-            </p>
-          ) : (
-            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Answer a few Practice questions to unlock personalized unit and category focus recommendations.
-            </p>
+        <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
+          {streak > 0 && (
+            <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <Flame size={14} aria-hidden="true" />
+              {streak} {streak === 1 ? 'day' : 'days'}
+            </span>
           )}
-        </GlassPanel>
-      </div>
+          <span
+            className="inline-flex items-center gap-1.5 tabular-nums"
+            aria-label={`${wallet.balance} tokens`}
+          >
+            <Coins size={14} aria-hidden="true" />
+            {wallet.balance} tokens
+          </span>
+        </div>
+      </header>
 
-      {/* Accuracy across all 9 Units & 5 Categories */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 space-y-3">
-          <div className="flex items-center gap-2">
-            <Target size={18} className="text-primary" />
-            <h2 className="text-lg font-heading font-extrabold text-foreground">
-              Accuracy by Unit (1–9)
-            </h2>
-          </div>
+      {/* Compact growth summary. No accuracy here. */}
+      <section
+        aria-label="Growth summary"
+        className="bg-card border border-border rounded-2xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border"
+      >
+        <div className="px-5 py-4">
+          <p className="text-xs text-muted-foreground">Total XP</p>
+          <p className="mt-1 font-serif text-3xl leading-none text-foreground tabular-nums">
+            {summary.totalXp}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Across all nine units</p>
+        </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {unitMetrics.map((unit, idx) => (
-              <motion.div
-                key={unit.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.03 }}
-              >
-                <GlassPanel className="p-4 flex flex-col items-center text-center gap-2.5">
-                  <ProgressRing
-                    percentage={unit.percentage}
-                    size={64}
-                    strokeWidth={6}
-                    colorClass={
-                      unit.total === 0
-                        ? 'text-muted-foreground/30'
-                        : unit.percentage >= 75
-                          ? 'text-emerald-500'
-                          : 'text-primary'
-                    }
-                  />
-                  <div className="w-full">
-                    <p className="text-xs font-extrabold text-primary uppercase tracking-wider">
-                      Unit {unit.id}
-                    </p>
-                    <p className="text-[11px] font-medium text-muted-foreground truncate">
-                      {unit.theme}
-                    </p>
-                  </div>
-                </GlassPanel>
-              </motion.div>
-            ))}
-          </div>
-        </section>
+        <div className="px-5 py-4">
+          <p className="text-xs text-muted-foreground">Strongest unit</p>
+          <p className="mt-1 font-serif text-3xl leading-none text-foreground tabular-nums">
+            {strongest ? `Lv ${strongest.level}` : 'Lv 0'}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            {strongest ? `Unit ${strongest.unitId} · ${strongest.xp} XP` : 'No XP yet'}
+          </p>
+        </div>
 
-        <section className="lg:col-span-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp size={18} className="text-emerald-500" />
-            <h2 className="text-lg font-heading font-extrabold text-foreground">
-              Categories (5 Themes)
-            </h2>
-          </div>
+        <div className="px-5 py-4">
+          <p className="text-xs text-muted-foreground">Due for review</p>
+          <p className="mt-1 font-serif text-3xl leading-none text-foreground tabular-nums">
+            {summary.totalDue}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {summary.totalDue === 1 ? 'Question to clear' : 'Questions to clear'}
+          </p>
+        </div>
+      </section>
 
-          <GlassPanel className="p-5 space-y-5">
-            {categoryMetrics.map((cat) => (
-              <div key={cat.name} className="space-y-2">
-                <div className="flex items-baseline justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-foreground">{cat.name}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {cat.total} {cat.total === 1 ? 'question' : 'questions'} answered
-                    </p>
-                  </div>
-                  <span className="text-base font-heading font-black text-foreground">
-                    {cat.percentage}%
+      {/* Nine unit cards, course order. */}
+      <section className="space-y-3 sm:space-y-4" aria-label="Unit levels">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-serif text-2xl text-foreground">Units</h2>
+          <p className="text-xs text-muted-foreground">Tap a unit for details</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+          {unitSummaries.map(({ unit, xp, levelInfo, due, locked }) => (
+            <GlassPanel
+              key={unit.id}
+              className={cn(
+                'p-5 h-full flex flex-col',
+                locked
+                  ? 'opacity-60'
+                  : 'cursor-pointer transition-colors hover:border-muted-foreground/60'
+              )}
+              onClick={locked ? undefined : () => openDiagnostics(unit.id)}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-serif text-[25px] sm:text-[27px] leading-tight text-foreground">
+                    Unit {unit.id} ·{' '}
+                    <span className="whitespace-nowrap">{unit.era}</span>
+                  </h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{unit.theme}</p>
+                </div>
+
+                {locked ? (
+                  <span
+                    aria-disabled="true"
+                    aria-label={`Unit ${unit.id} is locked`}
+                    className="level-pill inline-flex items-center gap-1 min-h-[44px] px-3.5 rounded-full text-sm font-semibold tabular-nums shrink-0 opacity-60 cursor-not-allowed"
+                  >
+                    Lv {levelInfo.level}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-diagnostic-trigger={unit.id}
+                    aria-label={`Open diagnostics for Unit ${unit.id}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      haptics.tap();
+                      openDiagnostics(unit.id);
+                    }}
+                    className="level-pill inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3.5 rounded-full text-sm font-semibold tabular-nums shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    Lv {levelInfo.level}
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-5 flex-1 flex flex-col justify-end gap-2">
+                <div className="flex items-center justify-between gap-2 text-xs min-h-[22px]">
+                  {due > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-tint px-2 py-0.5 text-[11px] font-semibold text-accent tabular-nums">
+                      {due} due
+                    </span>
+                  ) : xp === 0 ? (
+                    <span className="text-muted-foreground">Not started</span>
+                  ) : (
+                    <span />
+                  )}
+
+                  <span className="font-medium text-foreground tabular-nums">
+                    {levelInfo.isMaxLevel
+                      ? 'Max level'
+                      : `${levelInfo.xpIntoLevel} / ${levelInfo.xpForNextLevel} XP`}
                   </span>
                 </div>
 
-                <div className="h-2.5 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+                <div
+                  role="progressbar"
+                  aria-label={`Unit ${unit.id} XP progress`}
+                  aria-valuemin={0}
+                  aria-valuemax={levelInfo.isMaxLevel ? 100 : levelInfo.xpForNextLevel}
+                  aria-valuenow={levelInfo.isMaxLevel ? 100 : levelInfo.xpIntoLevel}
+                  className="h-1.5 w-full rounded-full bg-accent-track overflow-hidden"
+                >
                   <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${cat.percentage}%` }}
-                    transition={{ duration: 0.6 }}
-                    className={cn(
-                      'h-full rounded-full',
-                      cat.percentage >= 75
-                        ? 'bg-emerald-500'
-                        : 'bg-gradient-to-r from-primary to-amber-500'
-                    )}
+                    className="h-full w-full rounded-full bg-accent-fill"
+                    style={{ transformOrigin: 'left' }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: levelInfo.progress }}
+                    transition={
+                      reduceMotion
+                        ? { duration: 0 }
+                        : { duration: 0.4, ease: [0.22, 1, 0.36, 1] }
+                    }
                   />
                 </div>
               </div>
-            ))}
-          </GlassPanel>
-        </section>
-      </div>
+            </GlassPanel>
+          ))}
+        </div>
+      </section>
+
+      <DiagnosticSheet
+        open={Boolean(selected)}
+        unit={selected?.unit ?? null}
+        levelInfo={selected?.levelInfo ?? null}
+        diagnostics={selectedDiagnostics}
+        onClose={closeDiagnostics}
+        onLaunchSkill={launchSkill}
+        onLaunchTheme={launchTheme}
+      />
     </div>
   );
 }

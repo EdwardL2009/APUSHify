@@ -11,11 +11,11 @@ AP US History study app for Units 1–9 (1491–present). Practice multiple-choi
 - Growth shows overall accuracy, a focus recommendation, and per-unit and per-category stats.
 - Profile stores the avatar, school, theme, and an admin note importer.
 
-Questions and cards are generated through the local server, which rotates Gemini keys and can fall back to OpenRouter.
+Questions and cards are generated through the local server. It tries Groq free models first, then OpenRouter free models.
 
 ## Run locally
 
 1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env` and fill in `GEMINI_API_KEY` (optional backup keys and `OPENROUTER_API_KEY`).
+2. Copy `.env.example` to `.env` and fill in `OPENROUTER_API_KEY` and/or `GROQ_API_KEY`.
 3. Start the app: `npm run dev`
 4. Open `http://localhost:3000`

@@ -1,48 +1,80 @@
-import { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
 import {
   CheckCircle2,
   XCircle,
   ChevronRight,
   RotateCw,
-  Sparkles,
   Plus,
   X,
   BookOpen,
-  ChevronDown,
-  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  APUSH_UNITS,
   AI_MODEL_OPTIONS,
   Question,
+  QuizLaunch,
   UserProfile,
   isUserAdmin,
 } from '../types';
 import { auth, recordQuestionAttempt } from '../lib/firebase';
-import { loadStudyNotesForUnits } from '../lib/notes-service';
 import { aiService } from '../lib/ai-services';
+import {
+  clearCachedQuestionBatch,
+  generateNextQuestionBatch,
+  hasCachedQuestionBatch,
+  prefetchNextQuestionBatch,
+  prefetchQuestionBatch,
+  takeCachedQuestionBatch,
+} from '../lib/question-loader';
 import { cn } from '../lib/utils';
 import { haptics } from '../lib/haptics';
-import { GlassButton, GlassPanel } from './ui/glass';
+import { useCalmMode } from '../lib/preferences';
+import { MAX_MASTERY, applyAnswer, questionKey } from '../lib/mastery';
+import {
+  SKILL_LABELS,
+  THEME_LABELS,
+  recordAnswer,
+  type SkillTag,
+  type ThemeTag,
+} from '../lib/progress';
+import {
+  awardMasteryMilestone,
+  awardPracticeSession,
+  recordPracticeAnswer,
+  useMarloWallet,
+} from '../lib/tokens';
+import { GlassButton } from './ui/glass';
+import UnitPicker from './UnitPicker';
+import Marlo, { MarloState } from './Marlo';
+
+interface TagFilter {
+  skill: SkillTag | null;
+  theme: ThemeTag | null;
+}
 
 interface MCQProps {
   userProfile: UserProfile | null;
-  preselectedUnits: string[] | null;
-  onClearPreselectedUnits: () => void;
+  launch: QuizLaunch | null;
+  onClearLaunch: () => void;
+  onReturnToProgress: () => void;
 }
 
 export default function MCQ({
   userProfile,
-  preselectedUnits,
-  onClearPreselectedUnits,
+  launch,
+  onClearLaunch,
+  onReturnToProgress,
 }: MCQProps) {
   const isAdmin = isUserAdmin(
     userProfile?.email ?? auth.currentUser?.email,
     userProfile?.uid ?? auth.currentUser?.uid
   );
+  const wallet = useMarloWallet(userProfile?.uid);
+  const [calm] = useCalmMode();
+  const reduceMotion = useReducedMotion();
+  const stillMotion = calm || !!reduceMotion;
 
   const [modelSelection, setModelSelection] = useState<string>(() => {
     try {
@@ -58,8 +90,17 @@ export default function MCQ({
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [score, setScore] = useState(0);
+  const [marloState, setMarloState] = useState<MarloState>('idle');
+  const [activeFilter, setActiveFilter] = useState<TagFilter>({ skill: null, theme: null });
+  const [returnToProgress, setReturnToProgress] = useState(false);
+  const [xpAwarded, setXpAwarded] = useState(0);
 
   const [loading, setLoading] = useState(false);
+  const handledLaunchRef = useRef<number | null>(null);
+  const prefetchRequestRef = useRef(0);
+  const prefetchedForCountRef = useRef(0);
+  const offlineSessionRef = useRef(false);
+  const pickerSelectionChosenRef = useRef(false);
   const [cachedBatch, setCachedBatch] = useState<Question[]>([]);
   const [isPrefetching, setIsPrefetching] = useState(false);
   const [appending, setAppending] = useState(false);
@@ -67,6 +108,7 @@ export default function MCQ({
   const [deepDiveText, setDeepDiveText] = useState<string | null>(null);
 
   const handleModelChange = (val: string) => {
+    pickerSelectionChosenRef.current = true;
     setModelSelection(val);
     try {
       localStorage.setItem('admin_model_selection', val);
@@ -78,84 +120,156 @@ export default function MCQ({
   };
 
   const prefetchNextBatch = useCallback(
-    async (existingQuestions: Question[], periods: string[]) => {
-      if (isPrefetching || !auth.currentUser) return;
+    async (existingQuestions: Question[], periods: string[], filter?: TagFilter) => {
+      if (!auth.currentUser) return;
+      const requestId = ++prefetchRequestRef.current;
       setIsPrefetching(true);
       try {
-        const bundle = await loadStudyNotesForUnits(periods);
         const excludeTexts = existingQuestions.map((q) => q.text);
-        const { questions: nextFive } = await aiService.generateQuestions(
-          bundle.content,
+        const { questions: nextFive, isOfflineFallback } = await prefetchNextQuestionBatch(
           periods,
-          5,
-          excludeTexts,
-          isAdmin ? modelSelection : undefined
+          filter,
+          isAdmin ? modelSelection : undefined,
+          excludeTexts
         );
-        if (nextFive.length > 0) {
+        // Drop the result if a newer session started while this one loaded.
+        if (requestId === prefetchRequestRef.current && !isOfflineFallback && nextFive.length > 0) {
           setCachedBatch(nextFive);
         }
       } catch {
         // Silent background prefetch failure
       } finally {
-        setIsPrefetching(false);
+        if (requestId === prefetchRequestRef.current) {
+          setIsPrefetching(false);
+        }
       }
     },
-    [isPrefetching, isAdmin, modelSelection]
+    [isAdmin, modelSelection]
   );
 
   const startSession = useCallback(
-    async (periodsOverride?: string[]) => {
+    async (periodsOverride?: string[], filterOverride?: TagFilter) => {
       if (!auth.currentUser) return;
       const activePeriods = periodsOverride ?? selectedPeriods;
+      const filter = filterOverride ?? activeFilter;
       haptics.medium();
+      // Invalidate any background prefetch from an earlier selection.
+      prefetchRequestRef.current += 1;
+      setIsPrefetching(false);
+      prefetchedForCountRef.current = 0;
+      offlineSessionRef.current = false;
       setLoading(true);
       setCachedBatch([]);
       setDeepDiveText(null);
+      setMarloState('idle');
+      setXpAwarded(0);
 
       try {
-        const bundle = await loadStudyNotesForUnits(activePeriods);
-        const { questions: generated, isOfflineFallback } =
-          await aiService.generateQuestions(
-            bundle.content,
-            activePeriods,
-            5,
-            [],
-            isAdmin ? modelSelection : undefined
-          );
+        const modelArg = isAdmin ? modelSelection : undefined;
+        let generated: Question[];
+        let isOfflineFallback = false;
+        let fallbackReason: string | undefined;
+
+        const cached = takeCachedQuestionBatch(activePeriods, filter, modelArg);
+        if (cached) {
+          generated = cached;
+        } else {
+          const batch = await prefetchQuestionBatch(activePeriods, filter, modelArg);
+          // The batch was prefetched for this start. It is used now, so remove the copy.
+          clearCachedQuestionBatch(activePeriods, filter, modelArg);
+          generated = batch.questions;
+          isOfflineFallback = batch.isOfflineFallback;
+          fallbackReason = batch.fallbackReason;
+        }
+
+        if (generated.length === 0) {
+          setQuestions([]);
+          toast.error('No questions match this focus yet. Try another unit or clear the focus.');
+          return;
+        }
 
         setQuestions(generated);
         setCurrentIndex(0);
         setSelectedOption(null);
         setIsAnswered(false);
         setScore(0);
+        offlineSessionRef.current = isOfflineFallback;
 
         if (isOfflineFallback) {
-          toast.info('Loaded curated offline APUSH drills.');
+          toast.info('Using offline questions.', {
+            description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+          });
         } else {
-          toast.success(`Generated ${generated.length} APUSH questions.`);
+          toast.success(`Loaded ${generated.length} questions.`);
         }
-
-        prefetchNextBatch(generated, activePeriods);
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : 'Could not start practice session.');
       } finally {
         setLoading(false);
       }
     },
-    [selectedPeriods, isAdmin, modelSelection, prefetchNextBatch]
+    [selectedPeriods, activeFilter, isAdmin, modelSelection]
   );
 
-  // Handle direct jump from Home unit card
+  // Handle launches from Home (unit practice) and Progress (focus diagnostics).
   useEffect(() => {
-    if (preselectedUnits && preselectedUnits.length > 0) {
-      setSelectedPeriods(preselectedUnits);
-      onClearPreselectedUnits();
-      startSession(preselectedUnits);
-    }
-  }, [preselectedUnits, onClearPreselectedUnits, startSession]);
+    if (!launch || handledLaunchRef.current === launch.id) return;
+    handledLaunchRef.current = launch.id;
+    const filter: TagFilter = {
+      skill: launch.skill ?? null,
+      theme: launch.theme ?? null,
+    };
+    setSelectedPeriods(launch.units);
+    setActiveFilter(filter);
+    setReturnToProgress(launch.returnTo === 'progress');
+    onClearLaunch();
+    startSession(launch.units, filter);
+  }, [launch, onClearLaunch, startSession]);
+
+  // Warm the cache for a chosen unit or focus before the user taps Start.
+  // "All units" and a just-finished session wait, so unused batches do not spend tokens.
+  useEffect(() => {
+    if (loading || questions.length > 0 || isPrefetching || !auth.currentUser) return;
+    if (!pickerSelectionChosenRef.current) return;
+    if (selectedPeriods.length === 0 && !activeFilter.skill && !activeFilter.theme) return;
+    const modelArg = isAdmin ? modelSelection : undefined;
+    if (hasCachedQuestionBatch(selectedPeriods, activeFilter, modelArg)) return;
+    const timer = window.setTimeout(() => {
+      prefetchQuestionBatch(selectedPeriods, activeFilter, modelArg).catch(() => {});
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [
+    loading,
+    questions.length,
+    isPrefetching,
+    selectedPeriods,
+    activeFilter,
+    isAdmin,
+    modelSelection,
+  ]);
+
+  // Prefetch the next 5 questions when 3 remain in the loaded set (question 3 of 5),
+  // so short sessions do not fetch an extra batch.
+  useEffect(() => {
+    if (loading || isPrefetching || offlineSessionRef.current) return;
+    if (questions.length === 0 || cachedBatch.length > 0) return;
+    if (questions.length - currentIndex > 3) return;
+    if (prefetchedForCountRef.current === questions.length) return;
+    prefetchedForCountRef.current = questions.length;
+    prefetchNextBatch(questions, selectedPeriods, activeFilter);
+  }, [
+    loading,
+    isPrefetching,
+    questions,
+    currentIndex,
+    cachedBatch.length,
+    selectedPeriods,
+    activeFilter,
+    prefetchNextBatch,
+  ]);
 
   const handleLoadMore = async () => {
-    if (appending || !auth.currentUser) return;
+    if (appending || isPrefetching || !auth.currentUser) return;
     setAppending(true);
     haptics.tap();
 
@@ -164,25 +278,35 @@ export default function MCQ({
       setQuestions(next);
       setCachedBatch([]);
       setAppending(false);
-      toast.success(`Added ${cachedBatch.length} new questions from background queue!`);
-      prefetchNextBatch(next, selectedPeriods);
+      clearCachedQuestionBatch(selectedPeriods, activeFilter, isAdmin ? modelSelection : undefined);
+      toast.success(`Added ${cachedBatch.length} more questions.`);
       return;
     }
 
     try {
-      const bundle = await loadStudyNotesForUnits(selectedPeriods);
-      const excludeTexts = questions.map((q) => q.text);
-      const { questions: generated } = await aiService.generateQuestions(
-        bundle.content,
+      const {
+        questions: generated,
+        isOfflineFallback,
+        fallbackReason,
+      } = await generateNextQuestionBatch(
         selectedPeriods,
-        5,
-        excludeTexts,
-        isAdmin ? modelSelection : undefined
+        activeFilter,
+        isAdmin ? modelSelection : undefined,
+        questions.map((q) => q.text)
       );
+      if (generated.length === 0) {
+        toast.info('No more matching questions right now.');
+        return;
+      }
       const next = [...questions, ...generated];
       setQuestions(next);
-      toast.success(`Loaded ${generated.length} more questions.`);
-      prefetchNextBatch(next, selectedPeriods);
+      if (isOfflineFallback) {
+        toast.info('Using offline questions.', {
+          description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+        });
+      } else {
+        toast.success(`Loaded ${generated.length} more questions.`);
+      }
     } catch {
       toast.error('Failed to load additional questions.');
     } finally {
@@ -198,12 +322,60 @@ export default function MCQ({
 
       setSelectedOption(optionIndex);
       setIsAnswered(true);
+      // Wrong answers get encouragement, never a sad or guilty face.
+      setMarloState(isCorrect ? 'happy' : 'encouraging');
+
+      const key = questionKey(currentQ.text, currentQ.unit);
+      const nextMastery = applyAnswer(key, isCorrect, userProfile?.uid);
+
+      const xpResult = recordAnswer(userProfile?.uid, {
+        questionId: currentQ.id,
+        questionText: currentQ.text,
+        unit: currentQ.unit,
+        correct: isCorrect,
+        skill: currentQ.skill ?? null,
+        theme: currentQ.theme ?? null,
+        source: 'practice',
+        snapshot: {
+          id: currentQ.id,
+          text: currentQ.text,
+          options: currentQ.options,
+          correctAnswer: currentQ.correctAnswer,
+          explanation: currentQ.explanation,
+          unit: currentQ.unit,
+          category: currentQ.category,
+          difficulty: currentQ.difficulty,
+          skill: currentQ.skill ?? null,
+          theme: currentQ.theme ?? null,
+        },
+      });
+      setXpAwarded(xpResult.xpAwarded);
+      if (xpResult.leveledUp) {
+        toast.success(`Unit ${currentQ.unit} reached Level ${xpResult.levelAfter}.`);
+      }
+
+      const daily = recordPracticeAnswer(userProfile?.uid);
+      let milestoneEarned = 0;
+      if (isCorrect && nextMastery >= MAX_MASTERY) {
+        milestoneEarned = awardMasteryMilestone(userProfile?.uid, key);
+      }
 
       if (isCorrect) {
         setScore((s) => s + 1);
         haptics.success();
       } else {
         haptics.error();
+      }
+
+      if (daily.dailyGoalEarned > 0) {
+        toast.success(`Daily goal reached. +${daily.dailyGoalEarned} tokens`, {
+          description: `${daily.answeredToday}/${daily.goal} practice questions today.`,
+        });
+      }
+      if (milestoneEarned > 0) {
+        toast.success(`Mastery milestone. +${milestoneEarned} tokens`, {
+          description: 'That question reached 5/5 mastery.',
+        });
       }
 
       try {
@@ -215,22 +387,70 @@ export default function MCQ({
     [isAnswered, questions, currentIndex, userProfile]
   );
 
+  const handleExit = useCallback(() => {
+    haptics.tap();
+    prefetchRequestRef.current += 1;
+    prefetchedForCountRef.current = 0;
+    offlineSessionRef.current = false;
+    pickerSelectionChosenRef.current = false;
+    setIsPrefetching(false);
+    setQuestions([]);
+    setCachedBatch([]);
+    setDeepDiveText(null);
+    setMarloState('idle');
+    setXpAwarded(0);
+    setIsAnswered(false);
+    setSelectedOption(null);
+    if (returnToProgress) {
+      setReturnToProgress(false);
+      setActiveFilter({ skill: null, theme: null });
+      setSelectedPeriods([]);
+      onReturnToProgress();
+    }
+  }, [returnToProgress, onReturnToProgress]);
+
   const handleNext = useCallback(() => {
     haptics.tap();
+    setMarloState('idle');
     if (currentIndex < questions.length - 1) {
       setCurrentIndex((i) => i + 1);
       setSelectedOption(null);
       setIsAnswered(false);
       setDeepDiveText(null);
+      setXpAwarded(0);
     } else {
-      const pct = Math.round((score / questions.length) * 100);
-      toast.success('Practice Complete!', {
-        description: `Session accuracy: ${pct}% (${score}/${questions.length})`,
+      const totalQuestions = questions.length;
+      const earned = awardPracticeSession(userProfile?.uid, totalQuestions);
+      toast.success('Session complete', {
+        description:
+          earned > 0
+            ? `You answered ${score} of ${totalQuestions} correctly. +${earned} tokens earned.`
+            : `You answered ${score} of ${totalQuestions} correctly.`,
       });
+      prefetchRequestRef.current += 1;
+      prefetchedForCountRef.current = 0;
+      offlineSessionRef.current = false;
+      pickerSelectionChosenRef.current = false;
+      setIsPrefetching(false);
       setQuestions([]);
+      setCachedBatch([]);
       setDeepDiveText(null);
+      setXpAwarded(0);
+      if (returnToProgress) {
+        setReturnToProgress(false);
+        setActiveFilter({ skill: null, theme: null });
+        setSelectedPeriods([]);
+        onReturnToProgress();
+      }
     }
-  }, [currentIndex, questions.length, score]);
+  }, [
+    currentIndex,
+    questions.length,
+    score,
+    userProfile?.uid,
+    returnToProgress,
+    onReturnToProgress,
+  ]);
 
   const handleDeepDive = async () => {
     const currentQ = questions[currentIndex];
@@ -257,7 +477,11 @@ export default function MCQ({
   useEffect(() => {
     if (questions.length === 0) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
         return;
       }
       if (!isAnswered && ['1', '2', '3', '4'].includes(e.key)) {
@@ -272,6 +496,7 @@ export default function MCQ({
 
   const togglePeriod = (unitId: string) => {
     haptics.tap();
+    pickerSelectionChosenRef.current = true;
     setSelectedPeriods((prev) =>
       prev.includes(unitId) ? prev.filter((id) => id !== unitId) : [...prev, unitId]
     );
@@ -279,160 +504,98 @@ export default function MCQ({
 
   if (loading) {
     return (
-      <div className="min-h-[65dvh] flex flex-col items-center justify-center text-center px-4">
-        <GlassPanel className="p-8 sm:p-10 max-w-md w-full space-y-5">
-          <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mx-auto animate-pulse">
-            <Sparkles size={30} />
+      <div className="min-h-[60dvh] flex items-center justify-center px-4">
+        <div className="w-full max-w-sm bg-card border border-border rounded-2xl p-6 sm:p-8 text-center space-y-4">
+          <div className="flex justify-center">
+            <Marlo state="thinking" look={wallet.equipped} size={88} hideInCalm />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-xl font-heading font-extrabold text-foreground">
-              Preparing 5 APUSH Questions
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Synthesizing stimulus-ready multiple-choice drills from your study notes…
-            </p>
+            <h2 className="font-heading text-2xl text-foreground">Preparing 5 questions</h2>
+            <p className="text-sm text-muted-foreground">Pulling questions from your notes.</p>
           </div>
-          <div className="h-2 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
-              initial={{ width: '12%' }}
-              animate={{ width: '92%' }}
-              transition={{ duration: 4, ease: 'easeOut' }}
-            />
-          </div>
-        </GlassPanel>
+        </div>
       </div>
     );
   }
 
-  // Unit Picker Screen
+  // Unit picker screen
   if (questions.length === 0) {
     return (
-      <div className="space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-2xl sm:text-4xl font-heading font-black text-foreground">
-            Practice Drills
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Select one or more APUSH periods or train across all 9 units.
-          </p>
-        </header>
-
-        <GlassPanel className="p-5 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-              Choose Historical Units
-            </h2>
-            <button
-              onClick={() => {
-                haptics.tap();
-                setSelectedPeriods([]);
-              }}
-              className={cn(
-                'px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer',
-                selectedPeriods.length === 0
-                  ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/25'
-                  : 'liquid-glass-subtle text-foreground hover:bg-white/80 dark:hover:bg-white/10'
-              )}
-            >
-              All Periods (1–9)
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {APUSH_UNITS.map((unit) => {
-              const isSelected = selectedPeriods.includes(unit.id);
-              return (
-                <button
-                  key={unit.id}
-                  onClick={() => togglePeriod(unit.id)}
-                  className={cn(
-                    'rounded-2xl p-4 text-left flex items-center gap-3.5 transition-all cursor-pointer border',
-                    isSelected
-                      ? 'bg-emerald-500/12 border-emerald-500/50 text-foreground shadow-sm'
-                      : 'liquid-glass-subtle border-transparent hover:border-black/10 dark:hover:border-white/15'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'w-10 h-10 rounded-xl flex items-center justify-center font-heading font-black text-base shrink-0',
-                      isSelected
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-black/5 dark:bg-white/10 text-muted-foreground'
-                    )}
-                  >
-                    {unit.id}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground truncate">{unit.theme}</p>
-                    <p className="text-[11px] text-muted-foreground">{unit.era}</p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {isAdmin && (
-            <div className="liquid-glass-subtle rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-dashed border-emerald-500/30">
-              <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-                <Sparkles size={15} className="text-emerald-500" />
-                <span>Admin AI Model Routing</span>
-              </div>
-              <div className="relative min-w-[220px]">
-                <select
-                  value={modelSelection}
-                  onChange={(e) => handleModelChange(e.target.value)}
-                  className="w-full liquid-glass-subtle rounded-xl py-2 pl-3.5 pr-9 text-xs font-semibold text-foreground appearance-none outline-none cursor-pointer"
-                >
-                  {AI_MODEL_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id} className="bg-background text-foreground">
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={14}
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-muted-foreground">
-              {selectedPeriods.length === 0
-                ? 'Active scope: All Periods (Units 1–9)'
-                : `Active scope: Unit${selectedPeriods.length > 1 ? 's' : ''} ${[...selectedPeriods].sort().join(', ')}`}
-            </p>
+      <UnitPicker
+        title="Practice"
+        subtitle="Choose units for a 5-question set."
+        selectedUnits={selectedPeriods}
+        onToggleUnit={togglePeriod}
+        onSelectAll={() => {
+          pickerSelectionChosenRef.current = false;
+          setSelectedPeriods([]);
+        }}
+        startLabel="Start 5 questions"
+        onStart={() => startSession()}
+        secondaryAction={
+          returnToProgress ? (
             <GlassButton
-              variant="emerald"
-              size="lg"
-              onClick={() => startSession()}
-              className="w-full sm:w-auto min-w-[220px]"
+              variant="ghost"
+              size="md"
+              onClick={handleExit}
+              className="w-full sm:h-12 sm:w-auto"
             >
-              Generate 5 Questions
-              <ChevronRight size={18} />
+              Back to Progress
             </GlassButton>
-          </div>
-        </GlassPanel>
-      </div>
+          ) : undefined
+        }
+        model={
+          isAdmin
+            ? { value: modelSelection, onChange: handleModelChange }
+            : undefined
+        }
+        banner={
+          activeFilter.skill || activeFilter.theme ? (
+            <div className="flex flex-col gap-2.5 rounded-xl bg-[var(--flat-fill)] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-semibold text-accent">Focus drill</p>
+                <p className="text-sm text-foreground">
+                  {selectedPeriods.length > 0
+                    ? `Unit${selectedPeriods.length > 1 ? 's' : ''} ${selectedPeriods.join(', ')}`
+                    : 'All units'}
+                  {activeFilter.skill ? ` · ${SKILL_LABELS[activeFilter.skill]}` : ''}
+                  {activeFilter.theme ? ` · ${THEME_LABELS[activeFilter.theme]}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  pickerSelectionChosenRef.current = true;
+                  setActiveFilter({ skill: null, theme: null });
+                }}
+                className="tap-44 inline-flex h-9 shrink-0 cursor-pointer items-center justify-center self-start rounded-full border border-accent/30 bg-card px-4 text-xs font-semibold text-accent transition-colors hover:bg-accent-tint sm:self-auto"
+              >
+                Clear focus
+              </button>
+            </div>
+          ) : undefined
+        }
+      />
     );
   }
 
   const currentQ = questions[currentIndex];
   const progressPct = ((currentIndex + 1) / questions.length) * 100;
+  const displayState: MarloState = explaining ? 'thinking' : marloState;
+  const loadingNextBatch = isPrefetching && cachedBatch.length === 0;
+  const batchBusy = appending || loadingNextBatch;
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
-      {/* Top Session Bar */}
+      {/* Session bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="text-lg sm:text-2xl font-heading font-black text-foreground">
+        <div className="flex items-baseline gap-3">
+          <span className="font-heading text-2xl sm:text-3xl text-foreground tabular-nums">
             Question {currentIndex + 1}{' '}
-            <span className="text-muted-foreground font-semibold">/ {questions.length}</span>
+            <span className="text-muted-foreground">/ {questions.length}</span>
           </span>
-          <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
-            {score} Correct
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {score} correct
           </span>
         </div>
 
@@ -441,70 +604,78 @@ export default function MCQ({
             variant="glass"
             size="sm"
             onClick={handleLoadMore}
-            disabled={appending}
+            disabled={batchBusy}
             title="Append 5 more unique questions"
+            className="whitespace-nowrap"
           >
-            {appending ? <RotateCw size={14} className="animate-spin" /> : <Plus size={14} />}
-            <span>{cachedBatch.length > 0 ? 'Add 5 Ready' : 'Load 5 More'}</span>
+            {batchBusy ? (
+              <RotateCw size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Plus size={14} aria-hidden="true" />
+            )}
+            <span>
+              {cachedBatch.length > 0
+                ? 'Add 5 ready'
+                : loadingNextBatch
+                  ? 'Loading 5…'
+                  : 'Load 5 more'}
+            </span>
           </GlassButton>
-          <GlassButton
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              haptics.tap();
-              setQuestions([]);
-              setDeepDiveText(null);
-            }}
-          >
-            <X size={15} /> Exit
+          <GlassButton variant="ghost" size="sm" onClick={handleExit} className="whitespace-nowrap">
+            <X size={15} aria-hidden="true" /> Exit
           </GlassButton>
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="h-2 w-full rounded-full bg-black/5 dark:bg-white/10 overflow-hidden">
+      {/* Progress bar */}
+      <div className="h-1.5 w-full rounded-full bg-accent-track overflow-hidden">
         <motion.div
-          className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full"
+          className="h-full bg-accent-fill rounded-full"
+          initial={false}
           animate={{ width: `${progressPct}%` }}
-          transition={{ duration: 0.35 }}
+          transition={{ duration: stillMotion ? 0 : 0.3 }}
         />
       </div>
 
-      {/* Active Question Card */}
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={currentQ.id}
-          initial={{ opacity: 0, y: 10 }}
+          initial={stillMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.22 }}
+          exit={stillMotion ? { opacity: 1 } : { opacity: 0, y: -8 }}
+          transition={{ duration: stillMotion ? 0 : 0.18 }}
           className="space-y-4"
         >
-          <GlassPanel className="p-5 sm:p-7 space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-primary/12 text-primary text-[11px] font-bold uppercase tracking-wider">
-                Unit {currentQ.unit}
-              </span>
-              <span className="liquid-glass-subtle px-3 py-1 rounded-full text-[11px] font-semibold text-muted-foreground">
-                {currentQ.category}
-              </span>
-              <span
-                className={cn(
-                  'px-3 py-1 rounded-full text-[11px] font-bold',
-                  currentQ.difficulty === 'Challenging'
-                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                    : 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+          <article className="bg-card border border-border rounded-2xl p-4 sm:p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Unit {currentQ.unit} · {currentQ.category} · {currentQ.difficulty}
+                </p>
+                {(activeFilter.skill || activeFilter.theme) && (
+                  <p className="text-xs font-medium text-accent">
+                    Focus:{' '}
+                    {activeFilter.skill
+                      ? SKILL_LABELS[activeFilter.skill]
+                      : THEME_LABELS[activeFilter.theme as ThemeTag]}
+                  </p>
                 )}
-              >
-                {currentQ.difficulty}
-              </span>
+              </div>
+              <div className="lg:hidden shrink-0 -mt-1 -mr-1">
+                <Marlo
+                  look={wallet.equipped}
+                  state={displayState}
+                  size={48}
+                  hideInCalm
+                />
+              </div>
             </div>
 
-            <h2 className="text-base sm:text-xl font-heading font-bold text-foreground leading-snug">
+            <h2 className="font-sans text-lg sm:text-xl font-semibold text-foreground leading-relaxed">
               {currentQ.text}
             </h2>
 
-            <div className="grid grid-cols-1 gap-3 pt-1">
+            <div className="grid grid-cols-1 gap-2.5">
               {currentQ.options.map((option, idx) => {
                 const isCorrect = idx === currentQ.correctAnswer;
                 const isSelected = selectedOption === idx;
@@ -513,72 +684,79 @@ export default function MCQ({
                 return (
                   <button
                     key={idx}
+                    type="button"
                     disabled={isAnswered}
                     onClick={() => handleAnswer(idx)}
                     className={cn(
-                      'w-full p-4 sm:p-5 rounded-2xl text-left flex items-center justify-between gap-4 border transition-all cursor-pointer',
+                      'w-full min-h-[56px] px-4 py-3.5 rounded-xl text-left flex items-center justify-between gap-4 border transition-colors cursor-pointer',
                       !isAnswered &&
-                        'liquid-glass-subtle hover:bg-white/85 dark:hover:bg-white/12 hover:border-primary/30 active:scale-[0.99]',
-                      isAnswered &&
-                        isCorrect &&
-                        'bg-emerald-500/15 border-emerald-500 text-foreground font-semibold',
+                        'bg-card border-border hover:border-accent/60 hover:bg-[var(--flat-fill)]',
+                      isAnswered && isCorrect && 'bg-sage-tint border-sage/60 text-foreground',
                       isAnswered &&
                         isSelected &&
                         !isCorrect &&
-                        'bg-rose-500/15 border-rose-500 text-foreground font-semibold',
+                        'bg-clay-tint border-clay/60 text-foreground',
                       isAnswered &&
                         !isCorrect &&
                         !isSelected &&
-                        'opacity-45 border-transparent liquid-glass-subtle'
+                        'bg-card border-border opacity-50'
                     )}
                   >
-                    <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <span className="flex items-center gap-3.5 min-w-0">
                       <span
                         className={cn(
-                          'w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 sm:mt-0',
+                          'w-7 h-7 rounded-md flex items-center justify-center text-xs font-semibold shrink-0',
                           isAnswered && isCorrect
-                            ? 'bg-emerald-500 text-white'
+                            ? 'bg-sage text-white'
                             : isAnswered && isSelected && !isCorrect
-                              ? 'bg-rose-500 text-white'
-                              : 'bg-black/5 dark:bg-white/10 text-muted-foreground'
+                              ? 'bg-clay text-white'
+                              : 'bg-[var(--flat-fill)] text-muted-foreground'
                         )}
                       >
                         {letters[idx]}
                       </span>
-                      <span className="text-sm sm:text-base leading-snug">{option}</span>
-                    </div>
+                      <span className="text-sm sm:text-[15px] leading-snug text-foreground">
+                        {option}
+                      </span>
+                    </span>
 
-                    <div className="shrink-0">
+                    <span className="shrink-0">
                       {isAnswered && isCorrect && (
-                        <CheckCircle2 size={22} className="text-emerald-500" />
+                        <CheckCircle2 size={20} className="text-sage" />
                       )}
                       {isAnswered && isSelected && !isCorrect && (
-                        <XCircle size={22} className="text-rose-500" />
+                        <XCircle size={20} className="text-clay" />
                       )}
-                    </div>
+                    </span>
                   </button>
                 );
               })}
             </div>
-          </GlassPanel>
+          </article>
 
-          {/* Explanation & Deep Dive */}
           {isAnswered && (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={stillMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: stillMotion ? 0 : 0.18 }}
               className="space-y-4"
             >
-              <GlassPanel className="p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-                    <BookOpen size={15} /> Explanation
+              <section className="bg-card border border-border rounded-2xl p-4 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="flex items-center gap-2 font-sans text-sm font-semibold text-foreground">
+                    <BookOpen size={15} className="text-muted-foreground" />
+                    Explanation
+                  </h3>
+                  <div className="flex items-center gap-3">
+                    {xpAwarded > 0 && (
+                      <span className="text-xs font-semibold text-accent tabular-nums">
+                        +{xpAwarded} XP
+                      </span>
+                    )}
+                    {cachedBatch.length > 0 && (
+                      <span className="text-xs text-muted-foreground">5 more ready</span>
+                    )}
                   </div>
-                  {cachedBatch.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                      <Zap size={12} /> Next 5 preloaded
-                    </span>
-                  )}
                 </div>
 
                 <p className="text-sm sm:text-base text-foreground/90 leading-relaxed">
@@ -586,45 +764,38 @@ export default function MCQ({
                 </p>
 
                 {!deepDiveText ? (
-                  <div className="pt-2">
-                    <GlassButton
-                      variant="glass"
-                      size="sm"
-                      onClick={handleDeepDive}
-                      disabled={explaining}
-                    >
-                      {explaining ? (
-                        <>
-                          <RotateCw size={14} className="animate-spin" />
-                          Generating Deep Dive...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles size={14} className="text-amber-500" />
-                          Deep Dive
-                        </>
-                      )}
-                    </GlassButton>
-                  </div>
+                  <GlassButton
+                    variant="glass"
+                    size="sm"
+                    onClick={handleDeepDive}
+                    disabled={explaining}
+                  >
+                    {explaining ? (
+                      <>
+                        <RotateCw size={14} className="animate-spin" />
+                        Generating…
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen size={14} />
+                        Deep Dive
+                      </>
+                    )}
+                  </GlassButton>
                 ) : (
-                  <div className="liquid-glass-subtle rounded-2xl p-4 sm:p-5 space-y-2 border border-primary/20">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-                      <Sparkles size={14} /> Historical Deep Dive
-                    </div>
-                    <div className="prose prose-sm dark:prose-invert max-w-none text-foreground/90 leading-relaxed">
-                      <ReactMarkdown>{deepDiveText}</ReactMarkdown>
+                  <div className="bg-[var(--flat-fill)] rounded-xl p-4 sm:p-5 space-y-3">
+                    <p className="text-xs font-semibold text-accent">Historical Deep Dive</p>
+                    <div className="deep-dive">
+                      <ReactMarkdown>
+                        {deepDiveText.replace(/^\s*#{1,6}\s+Historical Deep Dive\s*(?:\r?\n)+/i, '')}
+                      </ReactMarkdown>
                     </div>
                   </div>
                 )}
-              </GlassPanel>
+              </section>
 
               <div className="flex flex-col sm:flex-row gap-3">
-                <GlassButton
-                  variant="emerald"
-                  size="lg"
-                  onClick={handleNext}
-                  className="flex-1"
-                >
+                <GlassButton size="lg" onClick={handleNext} className="w-full sm:w-auto sm:flex-1">
                   {currentIndex === questions.length - 1 ? 'Finish Session' : 'Next Question'}
                   <ChevronRight size={18} />
                 </GlassButton>
@@ -645,6 +816,21 @@ export default function MCQ({
           )}
         </motion.div>
       </AnimatePresence>
+
+      {/* Wide screens: small Marlo in the empty corner. */}
+      <div className="hidden lg:block pointer-events-none fixed right-6 bottom-6 z-20">
+        <Marlo
+          look={wallet.equipped}
+          state={displayState}
+          size={104}
+          hint={
+            displayState === 'encouraging'
+              ? 'Good try. Read the why, then keep going.'
+              : undefined
+          }
+          hideInCalm
+        />
+      </div>
     </div>
   );
 }

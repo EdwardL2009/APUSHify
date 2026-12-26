@@ -16,7 +16,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && request.auth.token.email == 'youjialiu2009@gmail.com';
+      return isSignedIn() && request.auth.token.email in ['youjialiu2009@gmail.com', 'edwardyjliu@gmail.com'];
     }
 
     function isValidId(id) {

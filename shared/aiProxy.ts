@@ -1,5 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
-
 export interface GenerateRequestBody {
   model?: string;
   contents: Array<{
@@ -10,199 +8,136 @@ export interface GenerateRequestBody {
   generationConfig?: {
     responseMimeType?: string;
     responseSchema?: unknown;
+    /** Upper bound for the reply, including reasoning tokens. */
+    maxOutputTokens?: number;
   };
   modelSelection?: string;
 }
 
-interface GeminiClientEntry {
-  client: GoogleGenAI;
-  label: string;
-}
+type Provider = 'openrouter' | 'groq';
 
 interface GenerationAttempt {
-  type: 'gemini' | 'openrouter';
+  provider: Provider;
   providerLabel: string;
-  client?: GoogleGenAI;
   modelId: string;
+  endpoint: string;
+  apiKeyEnv: 'OPENROUTER_API_KEY' | 'GROQ_API_KEY';
 }
 
-const OPENROUTER_FALLBACKS = [
-  { label: 'Gemma-2-9b-Free', id: 'google/gemma-2-9b-it:free' },
-  { label: 'Llama-3.1-8b-Free', id: 'meta-llama/llama-3.1-8b-instruct:free' },
-  { label: 'Llama-3.2-11b-Free', id: 'meta-llama/llama-3.2-11b-vision-instruct:free' },
-  { label: 'Llama-3.3-70b-Free', id: 'meta-llama/llama-3.3-70b-instruct:free' },
-  { label: 'Mistral-7b-Free', id: 'mistralai/mistral-7b-instruct:free' },
+const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+
+// When another provider can take over, give the current one a short leash.
+// The last provider gets more time because there is no fallback after it.
+const DEFAULT_FAILOVER_TIMEOUT_MS = 25_000;
+const DEFAULT_FINAL_TIMEOUT_MS = 120_000;
+
+// Free models often think before they answer, and reasoning tokens count
+// toward the output limit. Keep enough room for JSON plus that reasoning.
+const DEFAULT_MAX_OUTPUT_TOKENS = 4000;
+const MIN_MAX_OUTPUT_TOKENS = 256;
+const MAX_MAX_OUTPUT_TOKENS = 4096;
+
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const raw = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
+
+function getRequestTimeoutMs(isLastAttempt: boolean): number {
+  return isLastAttempt
+    ? readPositiveIntEnv('AI_FINAL_TIMEOUT_MS', DEFAULT_FINAL_TIMEOUT_MS)
+    : readPositiveIntEnv('AI_FAILOVER_TIMEOUT_MS', DEFAULT_FAILOVER_TIMEOUT_MS);
+}
+
+function getMaxOutputTokens(generationConfig?: GenerateRequestBody['generationConfig']): number {
+  const requested = generationConfig?.maxOutputTokens;
+  if (typeof requested !== 'number' || !Number.isFinite(requested)) {
+    return DEFAULT_MAX_OUTPUT_TOKENS;
+  }
+  return Math.min(
+    MAX_MAX_OUTPUT_TOKENS,
+    Math.max(MIN_MAX_OUTPUT_TOKENS, Math.round(requested))
+  );
+}
+
+function formatTimeout(ms: number): string {
+  return `${Math.max(1, Math.round(ms / 1000))}s`;
+}
+
+// Groq is faster than OpenRouter free on the free plan, so it runs first.
+// Each Groq model has its own daily free quota, so the next model is a
+// useful fallback when one is used up. Qwen3.8-27b is not in this list:
+// on the free plan its 1,000 output-token/min cap rejects a 5-question batch.
+const GROQ_MODELS = [
+  { label: 'Groq GPT-OSS-120b', id: 'openai/gpt-oss-120b' },
+  { label: 'Groq GPT-OSS-20b', id: 'openai/gpt-oss-20b' },
 ];
 
-let cachedClients: GeminiClientEntry[] | null = null;
-
-function getGeminiClients(): GeminiClientEntry[] {
-  if (cachedClients) return cachedClients;
-
-  const keyConfigs = [
-    { key: process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY, label: 'Primary Key' },
-    { key: process.env.GEMINI_API_KEY_BACKUP_1, label: 'Backup Key 1' },
-    { key: process.env.GEMINI_API_KEY_BACKUP_2, label: 'Backup Key 2' },
-    { key: process.env.GEMINI_API_KEY_BACKUP_3, label: 'Backup Key 3' },
-    { key: process.env.GEMINI_API_KEY_BACKUP_4, label: 'Backup Key 4' },
-  ];
-
-  cachedClients = keyConfigs
-    .filter((item): item is { key: string; label: string } => Boolean(item.key))
-    .map((item) => ({
-      client: new GoogleGenAI({
-        apiKey: item.key,
-        httpOptions: {
-          headers: { 'User-Agent': 'apushify-server' },
-        },
-      }),
-      label: item.label,
-    }));
-
-  return cachedClients;
-}
-
 function buildAttempts(modelSelection?: string): { attempts: GenerationAttempt[]; selectionError?: string } {
-  const clients = getGeminiClients();
   const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
   const attempts: GenerationAttempt[] = [];
 
-  for (const label of ['Primary Key', 'Backup Key 1', 'Backup Key 2', 'Backup Key 3', 'Backup Key 4']) {
-    const entry = clients.find((c) => c.label === label);
-    if (entry) {
+  if (hasGroq) {
+    for (const model of GROQ_MODELS) {
       attempts.push({
-        type: 'gemini',
-        providerLabel: label,
-        client: entry.client,
-        modelId: 'gemini-3.5-flash',
+        provider: 'groq',
+        providerLabel: model.label,
+        modelId: model.id,
+        endpoint: GROQ_ENDPOINT,
+        apiKeyEnv: 'GROQ_API_KEY',
       });
     }
   }
 
   if (hasOpenRouter) {
-    attempts.push(
-      { type: 'openrouter', providerLabel: 'Gemma-4-31b', modelId: 'google/gemma-4-31b-it:free' },
-      { type: 'openrouter', providerLabel: 'GPT-OSS', modelId: 'openai/gpt-oss-20b:free' },
-      ...OPENROUTER_FALLBACKS.map((fb) => ({
-        type: 'openrouter' as const,
-        providerLabel: fb.label,
-        modelId: fb.id,
-      }))
-    );
+    attempts.push({
+      provider: 'openrouter',
+      providerLabel: 'OpenRouter Free',
+      modelId: 'openrouter/free',
+      endpoint: OPENROUTER_ENDPOINT,
+      apiKeyEnv: 'OPENROUTER_API_KEY',
+    });
   }
 
   if (attempts.length === 0) {
     return {
       attempts: [],
-      selectionError: 'No AI API keys configured on the server (GEMINI_API_KEY or OPENROUTER_API_KEY).',
+      selectionError:
+        'No AI API keys configured on the server (OPENROUTER_API_KEY or GROQ_API_KEY).',
     };
   }
 
-  if (!modelSelection) {
+  if (!modelSelection || modelSelection === 'standard' || modelSelection === 'auto') {
     return { attempts };
   }
 
-  const labelMap: Record<string, string> = {
-    standard: 'Primary Key',
-    backup_1: 'Backup Key 1',
-    backup_2: 'Backup Key 2',
-    backup_3: 'Backup Key 3',
-    backup_4: 'Backup Key 4',
-  };
-  const modelMap: Record<string, string> = {
-    'gemma-4-31b': 'google/gemma-4-31b-it:free',
-    gemma: 'google/gemma-4-31b-it:free',
-    'gpt-oss': 'openai/gpt-oss-20b:free',
-  };
+  const targetProvider: Provider | undefined =
+    modelSelection === 'openrouter' ? 'openrouter' : modelSelection === 'groq' ? 'groq' : undefined;
 
-  const targetLabel = labelMap[modelSelection];
-  const targetModel = modelMap[modelSelection];
-
-  if (targetLabel || targetModel) {
-    const idx = attempts.findIndex((a) =>
-      targetLabel ? a.providerLabel === targetLabel : a.modelId === targetModel
-    );
-    if (idx === -1) {
+  if (targetProvider) {
+    const matches = attempts.filter((a) => a.provider === targetProvider);
+    if (matches.length === 0) {
       return {
         attempts: [],
-        selectionError: targetLabel
-          ? `Selected key (${targetLabel}) is not configured on the server.`
-          : `Selected model (${modelSelection}) is not configured (missing OPENROUTER_API_KEY).`,
+        selectionError: `Selected provider (${targetProvider}) is not configured on the server.`,
       };
     }
-    const [selected] = attempts.splice(idx, 1);
-    return { attempts: [selected, ...attempts] };
+    return { attempts: [...matches, ...attempts.filter((a) => a.provider !== targetProvider)] };
   }
 
   return { attempts };
 }
 
-async function runGeminiAttempt(
+async function runChatCompletionAttempt(
   attempt: GenerationAttempt,
   contents: GenerateRequestBody['contents'],
-  generationConfig?: GenerateRequestBody['generationConfig']
+  generationConfig: GenerateRequestBody['generationConfig'],
+  timeoutMs: number
 ): Promise<string> {
-  const modelsToTry = Array.from(new Set([attempt.modelId, 'gemini-3.1-flash-lite']));
-
-  for (const currentModel of modelsToTry) {
-    let retries = 2;
-    let delay = 900;
-
-    while (retries > 0) {
-      try {
-        const response = await attempt.client!.models.generateContent({
-          model: currentModel,
-          contents: contents as any,
-          config: {
-            responseMimeType: generationConfig?.responseMimeType,
-            responseSchema: generationConfig?.responseSchema as any,
-          },
-        });
-
-        if (response?.text) {
-          return response.text;
-        }
-        throw new Error('Empty response text from Gemini API.');
-      } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        const lower = errMsg.toLowerCase();
-        const isRateLimit =
-          errMsg.includes('429') ||
-          errMsg.includes('RESOURCE_EXHAUSTED') ||
-          lower.includes('quota') ||
-          lower.includes('rate limit') ||
-          lower.includes('too many requests');
-        const isTransient =
-          errMsg.includes('503') ||
-          errMsg.includes('UNAVAILABLE') ||
-          lower.includes('high demand') ||
-          lower.includes('temporary');
-
-        if (isRateLimit) {
-          break;
-        }
-        if (isTransient && retries > 1) {
-          retries--;
-          await new Promise((r) => setTimeout(r, delay));
-          delay *= 2;
-          continue;
-        }
-        break;
-      }
-    }
-  }
-
-  throw new Error(`Gemini (${attempt.providerLabel}) failed across all models.`);
-}
-
-async function runOpenRouterAttempt(
-  attempt: GenerationAttempt,
-  contents: GenerateRequestBody['contents'],
-  generationConfig?: GenerateRequestBody['generationConfig']
-): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey = process.env[attempt.apiKeyEnv];
   if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY is not configured.');
+    throw new Error(`${attempt.apiKeyEnv} is not configured.`);
   }
 
   const messages = contents.map((msg) => ({
@@ -215,58 +150,85 @@ async function runOpenRouterAttempt(
     const lastUser = [...messages].reverse().find((m) => m.role === 'user');
     if (lastUser) {
       lastUser.content +=
-        '\n\nCRITICAL: Return ONLY valid raw JSON matching the requested schema (array or object). No markdown commentary or preamble.';
+        '\n\nCRITICAL: Return ONLY raw JSON with no markdown, commentary, or preamble. Put ALL requested items in one array inside a JSON object, using the key named in the request. Do not return a single item alone.';
     }
   }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   const makeRequest = async (useJsonFormat: boolean) => {
     const body: Record<string, unknown> = {
       model: attempt.modelId,
       messages,
+      max_completion_tokens: getMaxOutputTokens(generationConfig),
     };
     if (useJsonFormat) {
       body.response_format = { type: 'json_object' };
     }
+    // GPT-OSS reasons at "medium" by default. Groq has no level between "low"
+    // and "medium", and "low" cuts thinking tokens and latency a lot.
+    if (attempt.provider === 'groq' && attempt.modelId.includes('gpt-oss')) {
+      body.reasoning_effort = 'low';
+    }
 
-    return fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    };
+    if (attempt.provider === 'openrouter') {
+      headers['HTTP-Referer'] = process.env.VITE_APP_URL || 'http://localhost:3000';
+      headers['X-Title'] = 'APUSHify';
+    }
+
+    return fetch(attempt.endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-        'HTTP-Referer': process.env.VITE_APP_URL || 'http://localhost:3000',
-        'X-Title': 'APUSHify',
-      },
+      headers,
       body: JSON.stringify(body),
+      signal: controller.signal,
     });
   };
 
-  let response = await makeRequest(isJsonMode);
-  if (!response.ok && isJsonMode) {
-    response = await makeRequest(false);
-  }
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenRouter HTTP ${response.status}: ${errorText}`);
-  }
-
-  let data: any = await response.json();
-  if (data.error && isJsonMode) {
-    const retryRes = await makeRequest(false);
-    if (retryRes.ok) {
-      data = await retryRes.json();
+  try {
+    let response = await makeRequest(isJsonMode);
+    // A 400 can mean the provider rejects response_format, so retry those once
+    // without JSON mode. Auth (401/403) and rate-limit (429) errors cannot be
+    // fixed that way, so do not spend a second request on them.
+    if (!response.ok && isJsonMode && response.status === 400) {
+      response = await makeRequest(false);
     }
-  }
 
-  if (data.error) {
-    throw new Error(`OpenRouter error: ${data.error.message || JSON.stringify(data.error)}`);
-  }
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`${attempt.providerLabel} HTTP ${response.status}: ${errorText}`);
+    }
 
-  const text = data.choices?.[0]?.message?.content || data.choices?.[0]?.text;
-  if (!text) {
-    throw new Error('Empty choices returned from OpenRouter.');
+    let data: any = await response.json();
+    if (data.error && isJsonMode) {
+      const retryRes = await makeRequest(false);
+      if (retryRes.ok) {
+        data = await retryRes.json();
+      }
+    }
+
+    if (data.error) {
+      const detail = data.error.message || JSON.stringify(data.error);
+      throw new Error(`${attempt.providerLabel} error: ${detail}`);
+    }
+
+    const text = data.choices?.[0]?.message?.content || data.choices?.[0]?.text;
+    if (!text) {
+      throw new Error(`Empty choices returned from ${attempt.providerLabel}.`);
+    }
+    return typeof text === 'string' ? text : JSON.stringify(text);
+  } catch (err: unknown) {
+    if (controller.signal.aborted) {
+      throw new Error(`${attempt.providerLabel} timed out after ${formatTimeout(timeoutMs)}.`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-  return text;
 }
 
 export async function generateWithCascade(
@@ -282,12 +244,11 @@ export async function generateWithCascade(
   }
 
   const errors: string[] = [];
-  for (const attempt of attempts) {
+  for (let i = 0; i < attempts.length; i++) {
+    const attempt = attempts[i];
+    const timeoutMs = getRequestTimeoutMs(i === attempts.length - 1);
     try {
-      const text =
-        attempt.type === 'gemini'
-          ? await runGeminiAttempt(attempt, body.contents, body.generationConfig)
-          : await runOpenRouterAttempt(attempt, body.contents, body.generationConfig);
+      const text = await runChatCompletionAttempt(attempt, body.contents, body.generationConfig, timeoutMs);
       return { status: 200, payload: { text } };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
