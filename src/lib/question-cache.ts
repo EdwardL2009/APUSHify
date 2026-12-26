@@ -125,3 +125,78 @@ export function clearCachedQuestions(
     // Ignore restricted storage.
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Deep Dive cache                                                     */
+/* ------------------------------------------------------------------ */
+
+const DEEP_DIVE_PREFIX = 'apushify_deepdive_v1:';
+const DEEP_DIVE_MAX_ENTRIES = 60;
+
+interface DeepDiveEntry {
+  savedAt: number;
+  text: string;
+}
+
+function deepDiveCacheKey(
+  uid: string | null | undefined,
+  qKey: string,
+  selectedOption: number
+): string {
+  return `${DEEP_DIVE_PREFIX}${uid || 'local'}:${qKey}:${selectedOption}`;
+}
+
+/** Saved Deep Dive for one question and one selected answer, or null. */
+export function readCachedDeepDive(
+  uid: string | null | undefined,
+  qKey: string,
+  selectedOption: number
+): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(deepDiveCacheKey(uid, qKey, selectedOption));
+    if (!raw) return null;
+    const entry = JSON.parse(raw) as Partial<DeepDiveEntry>;
+    return typeof entry.text === 'string' && entry.text.trim() ? entry.text : null;
+  } catch {
+    return null;
+  }
+}
+
+function pruneDeepDives(): void {
+  const entries: Array<{ key: string; savedAt: number }> = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(DEEP_DIVE_PREFIX)) continue;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}') as Partial<DeepDiveEntry>;
+      entries.push({ key, savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0 });
+    } catch {
+      entries.push({ key, savedAt: 0 });
+    }
+  }
+  const overflow = entries.length - DEEP_DIVE_MAX_ENTRIES + 1;
+  if (overflow <= 0) return;
+  entries.sort((a, b) => a.savedAt - b.savedAt);
+  for (const entry of entries.slice(0, overflow)) {
+    localStorage.removeItem(entry.key);
+  }
+}
+
+/** Cache a Deep Dive reply so the same answer does not call the AI again. */
+export function saveCachedDeepDive(
+  uid: string | null | undefined,
+  qKey: string,
+  selectedOption: number,
+  text: string
+): void {
+  if (!text.trim()) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    pruneDeepDives();
+    const entry: DeepDiveEntry = { savedAt: Date.now(), text };
+    localStorage.setItem(deepDiveCacheKey(uid, qKey, selectedOption), JSON.stringify(entry));
+  } catch {
+    // The cache is optional; the app still works without it.
+  }
+}

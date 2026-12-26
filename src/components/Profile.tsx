@@ -19,6 +19,7 @@ import { UserProfile, isUserAdmin } from '../types';
 import { auth, db } from '../lib/firebase';
 import {
   compressAvatarFile,
+  getStreakFreezeStatus,
   normalizeCategory,
   normalizeUnit,
 } from '../lib/utils';
@@ -64,11 +65,12 @@ export default function Profile({
   const isAdmin = isUserAdmin(userProfile?.email, userProfile?.uid);
 
   const streak = userProfile?.streak ?? 0;
-  const streakPerLevel = 5;
-  const level = Math.floor(streak / streakPerLevel) + 1;
-  const daysIntoLevel = streak % streakPerLevel;
-  const levelProgressPct = (daysIntoLevel / streakPerLevel) * 100;
-  const daysToNextLevel = streakPerLevel - daysIntoLevel;
+  const streakPerBadge = 5;
+  const badge = Math.floor(streak / streakPerBadge) + 1;
+  const daysIntoBadge = streak % streakPerBadge;
+  const badgeProgressPct = (daysIntoBadge / streakPerBadge) * 100;
+  const daysToNextBadge = streakPerBadge - daysIntoBadge;
+  const freeze = getStreakFreezeStatus(userProfile?.streakFreezeDate);
 
   const openWardrobe = () => {
     haptics.tap();
@@ -248,27 +250,32 @@ export default function Profile({
                 </p>
               </div>
             </div>
-            <span className="text-sm font-semibold text-accent tabular-nums">
-              Level {level}
+            <span className="text-xs font-semibold text-accent tabular-nums">
+              Streak badge {badge}
             </span>
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-              <span>Progress to Level {level + 1}</span>
+              <span>Progress to badge {badge + 1}</span>
               <span className="tabular-nums">
-                {daysIntoLevel} / {streakPerLevel} days
+                {daysIntoBadge} / {streakPerBadge} days
               </span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-accent-track overflow-hidden">
               <div
                 className="h-full rounded-full bg-accent-fill"
-                style={{ width: `${levelProgressPct}%` }}
+                style={{ width: `${badgeProgressPct}%` }}
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              {daysToNextLevel} more streak {daysToNextLevel === 1 ? 'day' : 'days'} to Level{' '}
-              {level + 1}.
+              {daysToNextBadge} more streak {daysToNextBadge === 1 ? 'day' : 'days'} to badge{' '}
+              {badge + 1}.
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {freeze.available
+                ? 'Streak freeze ready: it saves your streak if you miss one day.'
+                : `Streak freeze recharges in ${freeze.daysUntil} ${freeze.daysUntil === 1 ? 'day' : 'days'}.`}
             </p>
           </div>
         </div>

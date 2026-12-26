@@ -37,6 +37,8 @@ export interface UserProfile {
   photoURL?: string | null;
   school?: string;
   streak?: number;
+  /** Local date key (YYYY-MM-DD) when the streak freeze was last used. */
+  streakFreezeDate?: string;
   stats: UserStats;
 }
 
@@ -80,6 +82,8 @@ export interface QuizLaunch {
   units: string[];
   skill?: SkillTag | null;
   theme?: ThemeTag | null;
+  /** "review" serves saved missed questions instead of new AI questions. */
+  mode?: 'practice' | 'review';
   returnTo?: AppTab | null;
 }
 

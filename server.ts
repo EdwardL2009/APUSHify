@@ -3,6 +3,7 @@ import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import { generateWithCascade, GenerateRequestBody } from './shared/aiProxy.js';
+import { authorizeAiRequest, isAllowedOrigin } from './shared/aiGuard.js';
 
 dotenv.config();
 
@@ -13,11 +14,15 @@ async function startServer() {
   app.use(express.json({ limit: '2mb' }));
 
   app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,POST');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    const origin = req.headers.origin;
+    if (origin && isAllowedOrigin(origin, req.headers.host)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Vary', 'Origin');
+    }
     if (req.method === 'OPTIONS') {
-      return res.status(200).end();
+      return res.status(204).end();
     }
     next();
   });
@@ -27,6 +32,12 @@ async function startServer() {
   });
 
   app.post('/api/ai/generate', async (req, res) => {
+    const auth = await authorizeAiRequest(req.headers.authorization, req.headers.origin, req.headers.host);
+    if (!auth.ok) {
+      if (auth.retryAfterSeconds) res.setHeader('Retry-After', String(auth.retryAfterSeconds));
+      return res.status(auth.status).json({ error: auth.error });
+    }
+
     try {
       const result = await generateWithCascade(req.body as GenerateRequestBody);
       return res.status(result.status).json(result.payload);

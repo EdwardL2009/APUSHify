@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ChevronRight, Coins, Flame } from 'lucide-react';
-import { APUSH_UNITS, UserProfile } from '../types';
+import { APUSH_UNITS, CATEGORIES, UserProfile } from '../types';
 import { cn } from '../lib/utils';
 import { haptics } from '../lib/haptics';
 import { GlassPanel } from './ui/glass';
@@ -11,6 +11,7 @@ import {
   computeUnitDiagnostics,
   countDueForUnit,
   getLevelInfo,
+  getWeeklyActivity,
   summarizeProgress,
   useProgress,
   type SkillTag,
@@ -23,6 +24,7 @@ interface ProgressProps {
     unitId: string;
     skill?: SkillTag | null;
     theme?: ThemeTag | null;
+    mode?: 'practice' | 'review';
   }) => void;
   lockedUnitIds?: string[];
 }
@@ -38,6 +40,45 @@ export default function Progress({
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
 
   const summary = useMemo(() => summarizeProgress(state), [state]);
+
+  const weekly = useMemo(() => getWeeklyActivity(state), [state]);
+  const weekTotal = weekly.reduce((sum, day) => sum + day.count, 0);
+  const weekMax = Math.max(1, ...weekly.map((day) => day.count));
+
+  const categoryStats = useMemo(() => {
+    const raw = userProfile?.stats?.categoriesProgress ?? {};
+    const byLabel = new Map<string, { correct: number; total: number }>();
+    let cloudTotal = 0;
+    for (const [key, value] of Object.entries(raw)) {
+      if (!value) continue;
+      const correct = typeof value.correct === 'number' ? value.correct : 0;
+      const total = typeof value.total === 'number' ? value.total : 0;
+      cloudTotal += total;
+      byLabel.set(key.replace(/_/g, ' '), { correct, total });
+    }
+    // Guests and offline users have no cloud stats, so use saved local answers.
+    if (cloudTotal === 0) {
+      for (const [key, progress] of Object.entries(state.questions)) {
+        const correct = progress.correct ?? 0;
+        const total = correct + (progress.wrong ?? 0);
+        if (total === 0) continue;
+        const category = state.snapshots[key]?.category ?? 'Other';
+        const prev = byLabel.get(category) ?? { correct: 0, total: 0 };
+        prev.correct += correct;
+        prev.total += total;
+        byLabel.set(category, prev);
+      }
+    }
+    return CATEGORIES.map((category) => {
+      const data = byLabel.get(category) ?? { correct: 0, total: 0 };
+      return {
+        category,
+        correct: data.correct,
+        total: data.total,
+        percent: data.total > 0 ? Math.round((data.correct / data.total) * 100) : null,
+      };
+    });
+  }, [userProfile, state]);
 
   const unitSummaries = useMemo(
     () =>
@@ -89,6 +130,14 @@ export default function Progress({
     [selectedUnitId, onLaunchQuiz]
   );
 
+  const handleStartReview = useCallback(() => {
+    if (!selectedUnitId) return;
+    const unitId = selectedUnitId;
+    haptics.medium();
+    setSelectedUnitId(null);
+    onLaunchQuiz({ unitId, mode: 'review' });
+  }, [selectedUnitId, onLaunchQuiz]);
+
   const streak = userProfile?.streak ?? 0;
   const strongest = summary.strongestUnit;
 
@@ -121,7 +170,7 @@ export default function Progress({
         </div>
       </header>
 
-      {/* Compact growth summary. No accuracy here. */}
+      {/* Compact growth summary. */}
       <section
         aria-label="Growth summary"
         className="bg-card border border-border rounded-2xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border"
@@ -152,6 +201,43 @@ export default function Progress({
           <p className="mt-1 text-xs text-muted-foreground">
             {summary.totalDue === 1 ? 'Question to clear' : 'Questions to clear'}
           </p>
+        </div>
+      </section>
+
+      {/* Questions answered this week. */}
+      <section aria-label="This week" className="bg-card border border-border rounded-2xl px-5 py-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-xs text-muted-foreground">This week</p>
+          <p className="text-xs font-medium text-foreground tabular-nums">
+            {weekTotal} {weekTotal === 1 ? 'question' : 'questions'} answered
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-7 gap-2">
+          {weekly.map((day) => (
+            <div
+              key={day.dateKey}
+              className="flex flex-col items-center gap-1.5"
+              title={`${day.label}: ${day.count}`}
+              aria-label={`${day.label}: ${day.count} ${day.count === 1 ? 'question' : 'questions'}`}
+            >
+              <div className="h-14 w-full max-w-[26px] rounded-md bg-accent-track overflow-hidden flex items-end">
+                <div
+                  className={cn('w-full rounded-md bg-accent-fill', day.count === 0 && 'opacity-0')}
+                  style={{
+                    height: `${day.count > 0 ? Math.max(10, Math.round((day.count / weekMax) * 100)) : 0}%`,
+                  }}
+                />
+              </div>
+              <span
+                className={cn(
+                  'text-[10px] font-medium uppercase',
+                  day.isToday ? 'text-accent' : 'text-muted-foreground'
+                )}
+              >
+                {day.label}
+              </span>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -254,14 +340,51 @@ export default function Progress({
         </div>
       </section>
 
+      {/* Per-category accuracy from saved study stats. */}
+      <section aria-label="Category accuracy" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-serif text-2xl text-foreground">By category</h2>
+          <p className="text-xs text-muted-foreground">All answered questions</p>
+        </div>
+        <div className="bg-card border border-border rounded-2xl divide-y divide-border overflow-hidden">
+          {categoryStats.map((item) => (
+            <div key={item.category} className="px-4 sm:px-5 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-foreground">{item.category}</p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {item.percent === null
+                    ? 'No answers yet'
+                    : `${item.percent}% · ${item.correct}/${item.total}`}
+                </p>
+              </div>
+              <div
+                role="progressbar"
+                aria-label={`${item.category} accuracy`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={item.percent ?? 0}
+                className="mt-2 h-1.5 w-full rounded-full bg-accent-track overflow-hidden"
+              >
+                <div
+                  className="h-full rounded-full bg-accent-fill"
+                  style={{ width: `${item.percent ?? 0}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <DiagnosticSheet
         open={Boolean(selected)}
         unit={selected?.unit ?? null}
         levelInfo={selected?.levelInfo ?? null}
         diagnostics={selectedDiagnostics}
+        dueCount={selected?.due ?? 0}
         onClose={closeDiagnostics}
         onLaunchSkill={launchSkill}
         onLaunchTheme={launchTheme}
+        onStartReview={handleStartReview}
       />
     </div>
   );

@@ -20,18 +20,26 @@ export interface QuestionBatchResult {
 // same selection do not spend two AI calls.
 const initialBatchRequests = new Map<string, Promise<QuestionBatchResult>>();
 
+const MAX_EXCLUDED_TEXTS = 16;
+
 async function generateQuestionBatch(
   periods: string[],
   focus: QuestionFocus | undefined,
   modelSelection: string | undefined,
-  excludeTexts: string[]
+  excludeTexts: string[],
+  seenTexts: string[] = []
 ): Promise<QuestionBatchResult> {
   const bundle = await loadStudyNotesForUnits(periods);
+  // Newest session questions first, then recently seen questions from the user's history.
+  const exclude = Array.from(new Set([...excludeTexts, ...seenTexts]))
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .slice(0, MAX_EXCLUDED_TEXTS);
   return aiService.generateQuestions(
     bundle.content,
     periods,
     QUESTION_BATCH_SIZE,
-    excludeTexts,
+    exclude,
     modelSelection,
     focus
   );
@@ -44,13 +52,14 @@ async function generateQuestionBatch(
 export function prefetchQuestionBatch(
   periods: string[],
   focus?: QuestionFocus,
-  modelSelection?: string
+  modelSelection?: string,
+  seenTexts: string[] = []
 ): Promise<QuestionBatchResult> {
   const key = questionCacheKey(periods, focus, modelSelection);
   const running = initialBatchRequests.get(key);
   if (running) return running;
 
-  const task = generateQuestionBatch(periods, focus, modelSelection, [])
+  const task = generateQuestionBatch(periods, focus, modelSelection, [], seenTexts)
     .then((result) => {
       if (!result.isOfflineFallback && result.questions.length > 0) {
         saveCachedQuestions(periods, focus, modelSelection, result.questions);
@@ -71,9 +80,10 @@ export async function prefetchNextQuestionBatch(
   periods: string[],
   focus: QuestionFocus | undefined,
   modelSelection: string | undefined,
-  excludeTexts: string[]
+  excludeTexts: string[],
+  seenTexts: string[] = []
 ): Promise<QuestionBatchResult> {
-  const result = await generateQuestionBatch(periods, focus, modelSelection, excludeTexts);
+  const result = await generateQuestionBatch(periods, focus, modelSelection, excludeTexts, seenTexts);
   if (!result.isOfflineFallback && result.questions.length > 0) {
     saveCachedQuestions(periods, focus, modelSelection, result.questions);
   }
@@ -85,9 +95,10 @@ export function generateNextQuestionBatch(
   periods: string[],
   focus: QuestionFocus | undefined,
   modelSelection: string | undefined,
-  excludeTexts: string[]
+  excludeTexts: string[],
+  seenTexts: string[] = []
 ): Promise<QuestionBatchResult> {
-  return generateQuestionBatch(periods, focus, modelSelection, excludeTexts);
+  return generateQuestionBatch(periods, focus, modelSelection, excludeTexts, seenTexts);
 }
 
 /** True when a full saved batch is ready for this selection. */

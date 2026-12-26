@@ -7,6 +7,7 @@ import { ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { auth, db } from './lib/firebase';
 import { persistence } from './lib/persistence';
+import { useCloudSync } from './lib/cloud-sync';
 import { AppTab, QuizLaunch, UserProfile } from './types';
 import type { SkillTag, ThemeTag } from './lib/progress';
 import { Toaster } from './components/ui/sonner';
@@ -20,6 +21,21 @@ import Progress from './components/Progress';
 import Profile from './components/Profile';
 import Logo from './components/Logo';
 
+/** Local-only profile for the "Try a sample" guest mode. */
+const GUEST_PROFILE: UserProfile = {
+  uid: 'guest',
+  name: 'Guest',
+  email: null,
+  school: 'Guest preview',
+  streak: 0,
+  stats: {
+    totalQuestions: 0,
+    correctQuestions: 0,
+    unitsProgress: {},
+    categoriesProgress: {},
+  },
+};
+
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -29,6 +45,7 @@ export default function App() {
   const [quizLaunch, setQuizLaunch] = useState<QuizLaunch | null>(null);
   const [schoolInput, setSchoolInput] = useState('');
   const [savingSchool, setSavingSchool] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
@@ -37,6 +54,13 @@ export default function App() {
       return false;
     }
   });
+
+  // Load, merge, and save study data (progress, wallet, mastery, decks) in the cloud.
+  useCloudSync(user?.uid ?? null);
+
+  useEffect(() => {
+    if (user) setGuestMode(false);
+  }, [user]);
 
   const toggleTheme = () => {
     setIsDark((prev) => {
@@ -151,18 +175,27 @@ export default function App() {
     }
   };
 
-  const handleJumpToUnitPractice = useCallback((unitId: string) => {
-    setQuizLaunch({ id: Date.now(), units: [unitId], returnTo: 'home' });
-    setActiveTab('mcq');
-  }, []);
+  const handleJumpToUnitPractice = useCallback(
+    (unitId: string, mode: 'practice' | 'review' = 'practice') => {
+      setQuizLaunch({ id: Date.now(), units: [unitId], mode, returnTo: 'home' });
+      setActiveTab('mcq');
+    },
+    []
+  );
 
   const handleLaunchQuiz = useCallback(
-    (launch: { unitId: string; skill?: SkillTag | null; theme?: ThemeTag | null }) => {
+    (launch: {
+      unitId: string;
+      skill?: SkillTag | null;
+      theme?: ThemeTag | null;
+      mode?: 'practice' | 'review';
+    }) => {
       setQuizLaunch({
         id: Date.now(),
         units: [launch.unitId],
         skill: launch.skill ?? null,
         theme: launch.theme ?? null,
+        mode: launch.mode ?? 'practice',
         returnTo: 'progress',
       });
       setActiveTab('mcq');
@@ -185,19 +218,30 @@ export default function App() {
     setActiveTab('profile');
   }, []);
 
+  const handleGuestSignIn = useCallback(() => {
+    setGuestMode(false);
+    setActiveTab('home');
+    setProfileView('me');
+  }, []);
+
+  const isGuest = !user && guestMode;
+  const effectiveProfile: UserProfile | null = user ? userProfile : isGuest ? GUEST_PROFILE : null;
+  const showLoading = authLoading || (user !== null && !userProfile);
+  const needsSchool = Boolean(user && effectiveProfile && !effectiveProfile.school);
+
   return (
     <div className="min-h-dvh w-full relative overflow-x-hidden">
       {/* Paper shell. Only the mobile taskbar uses backdrop blur. */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 app-atmosphere" />
 
-      {authLoading || (user && !userProfile) ? (
+      {showLoading ? (
         <div className="relative z-10 min-h-dvh flex flex-col items-center justify-center gap-4 p-6">
           <Logo size="lg" />
           <p className="text-sm text-muted-foreground">Loading...</p>
         </div>
-      ) : !user ? (
-        <Auth isDark={isDark} onThemeToggle={toggleTheme} />
-      ) : !userProfile?.school ? (
+      ) : !effectiveProfile ? (
+        <Auth isDark={isDark} onThemeToggle={toggleTheme} onGuest={() => setGuestMode(true)} />
+      ) : needsSchool ? (
         <div className="relative z-10 min-h-dvh flex items-center justify-center p-5 pt-safe">
           <div className="w-full max-w-md bg-card border border-border rounded-2xl p-6 sm:p-8">
             <h1 className="font-serif text-3xl text-foreground">
@@ -245,35 +289,69 @@ export default function App() {
 
           <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-safe lg:py-8 pb-safe-dock lg:pb-12">
             <div>
-                {activeTab === 'home' && (
-                  <Home
-                    userProfile={userProfile}
-                    setActiveTab={handleTabSelect}
-                    onJumpToUnitPractice={handleJumpToUnitPractice}
-                    onOpenWardrobe={handleOpenWardrobe}
-                  />
-                )}
-                {activeTab === 'mcq' && (
-                  <MCQ
-                    userProfile={userProfile}
-                    launch={quizLaunch}
-                    onClearLaunch={handleClearLaunch}
-                    onReturnToProgress={handleReturnToProgress}
-                  />
-                )}
-                {activeTab === 'flashcards' && <Flashcards userProfile={userProfile} />}
-                {activeTab === 'progress' && (
-                  <Progress userProfile={userProfile} onLaunchQuiz={handleLaunchQuiz} />
-                )}
-                {activeTab === 'profile' && (
+              {isGuest && (
+                <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent-tint px-4 py-3">
+                  <p className="text-sm text-foreground">
+                    You are trying a sample. Sign in to save your XP, streak, tokens, and wardrobe.
+                  </p>
+                  <GlassButton size="sm" onClick={handleGuestSignIn}>
+                    Sign in
+                  </GlassButton>
+                </div>
+              )}
+
+              {activeTab === 'home' && (
+                <Home
+                  userProfile={effectiveProfile}
+                  guest={isGuest}
+                  setActiveTab={handleTabSelect}
+                  onJumpToUnitPractice={handleJumpToUnitPractice}
+                  onOpenWardrobe={handleOpenWardrobe}
+                />
+              )}
+              {activeTab === 'mcq' && (
+                <MCQ
+                  userProfile={effectiveProfile}
+                  guest={isGuest}
+                  launch={quizLaunch}
+                  onClearLaunch={handleClearLaunch}
+                  onReturnToProgress={handleReturnToProgress}
+                />
+              )}
+              {activeTab === 'flashcards' && (
+                <Flashcards userProfile={effectiveProfile} guest={isGuest} />
+              )}
+              {activeTab === 'progress' && (
+                <Progress userProfile={effectiveProfile} onLaunchQuiz={handleLaunchQuiz} />
+              )}
+              {activeTab === 'profile' &&
+                (isGuest ? (
+                  <section
+                    aria-label="Sign in"
+                    className="bg-card border border-border rounded-2xl p-6 sm:p-8 max-w-xl space-y-4"
+                  >
+                    <h1 className="font-serif text-3xl text-foreground">Me</h1>
+                    <p className="text-base text-foreground leading-relaxed">
+                      You are trying a sample.
+                    </p>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      Sign in with Google to save your XP, streak, tokens, and Marlo&apos;s
+                      wardrobe across your devices. Sample progress on this device is not carried
+                      over.
+                    </p>
+                    <GlassButton size="lg" onClick={handleGuestSignIn}>
+                      Sign in
+                    </GlassButton>
+                  </section>
+                ) : (
                   <Profile
-                    userProfile={userProfile}
+                    userProfile={effectiveProfile}
                     isDark={isDark}
                     toggleTheme={toggleTheme}
                     view={profileView}
                     onViewChange={setProfileView}
                   />
-                )}
+                ))}
             </div>
           </main>
         </div>

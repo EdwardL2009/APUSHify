@@ -8,6 +8,11 @@ export interface StudyNotesBundle {
   source: 'community' | 'mixed' | 'builtin';
 }
 
+const NOTES_PER_UNIT = 8;
+// Keep the prompt small when several units are selected: share a fixed total
+// budget across units instead of sending every unit's full batch.
+const MAX_TOTAL_NOTES = 24;
+
 export async function loadStudyNotesForUnits(selectedPeriods: string[]): Promise<StudyNotesBundle> {
   const targetUnits =
     selectedPeriods.length === 0 ? APUSH_UNITS.map((u) => u.id) : selectedPeriods.map(String);
@@ -15,29 +20,58 @@ export async function loadStudyNotesForUnits(selectedPeriods: string[]): Promise
   const communityChunks: string[] = [];
   const coveredUnits = new Set<string>();
 
-  try {
-    const notesRef = collection(db, 'notes');
-    const queryUnits = Array.from(
-      new Set(targetUnits.flatMap((u) => [u, Number.parseInt(u, 10)]))
-    ).filter(Boolean);
+  // One query per unit, so every selected unit gets notes even when many are chosen.
+  // Unit ids in Firestore may be stored as text ("3") or as a number (3).
+  const perUnit = await Promise.all(
+    targetUnits.map(async (unit) => {
+      try {
+        const unitNumber = Number.parseInt(unit, 10);
+        const unitValues = Number.isNaN(unitNumber) ? [unit] : [unit, unitNumber];
+        const snap = await getDocs(
+          query(
+            collection(db, 'notes'),
+            where('unit', 'in', unitValues),
+            limit(NOTES_PER_UNIT)
+          )
+        );
+        return snap.docs.map((docSnap) => {
+          const data = docSnap.data();
+          return {
+            requestedUnit: unit,
+            storedUnit: data?.unit ?? unit,
+            title: String(data?.title || ''),
+            category: String(data?.category || 'Other'),
+            content: typeof data?.content === 'string' ? data.content.trim() : '',
+          };
+        });
+      } catch {
+        // Skip this unit and fall back to its built-in notes.
+        return [];
+      }
+    })
+  );
 
-    const q =
-      selectedPeriods.length === 0
-        ? query(notesRef, limit(24))
-        : query(notesRef, where('unit', 'in', queryUnits.slice(0, 10)), limit(24));
-
-    const snapshot = await getDocs(q);
-    if (!snapshot.empty) {
-      snapshot.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (data?.content) {
-          communityChunks.push(`[Unit ${data.unit} - ${data.category || 'Other'}] ${data.title || ''}\n${data.content}`);
-          coveredUnits.add(String(data.unit));
-        }
-      });
+  // Take notes in turns across the selected units until the total budget is used.
+  const seenContent = new Set<string>();
+  const queues = perUnit.map((rows) => [...rows]);
+  let taken = 0;
+  let progressed = true;
+  while (taken < MAX_TOTAL_NOTES && progressed) {
+    progressed = false;
+    for (let i = 0; i < queues.length && taken < MAX_TOTAL_NOTES; i += 1) {
+      let row = queues[i].shift();
+      while (row && (!row.content || seenContent.has(row.content))) {
+        row = queues[i].shift();
+      }
+      if (!row) continue;
+      seenContent.add(row.content);
+      communityChunks.push(
+        `[Unit ${row.storedUnit} - ${row.category}] ${row.title}\n${row.content}`
+      );
+      coveredUnits.add(row.requestedUnit);
+      taken += 1;
+      progressed = true;
     }
-  } catch {
-    // Fall back gracefully to built-in unit summaries
   }
 
   const missingUnits = targetUnits.filter((u) => !coveredUnits.has(u));

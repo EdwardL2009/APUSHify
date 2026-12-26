@@ -1,4 +1,5 @@
 import { Flashcard, Question } from '../types';
+import { auth } from './firebase';
 import { normalizeCategory, normalizeDifficulty, normalizeUnit } from './utils';
 import {
   SKILL_TAGS,
@@ -172,9 +173,19 @@ async function callAIApi(payload: {
   generationConfig?: Record<string, unknown>;
   modelSelection?: string;
 }) {
+  // The server only answers signed-in users. Guests fall back to offline sets.
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Sign in to load questions and cards from the AI.');
+  }
+  const token = await user.getIdToken();
+
   const response = await fetch(getApiUrl(), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(payload),
   });
 
@@ -718,10 +729,21 @@ ${noteContent}`;
               (!tagFilter.theme || q.theme === tagFilter.theme)
           )
         : parsed;
-      if (filtered.length === 0) {
+
+      // Drop repeats of used questions and repeats inside the same batch.
+      const normalizeText = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+      const excluded = new Set(excludeQuestions.map(normalizeText));
+      const batchSeen = new Set<string>();
+      const unique = filtered.filter((q) => {
+        const key = normalizeText(q.text);
+        if (!key || excluded.has(key) || batchSeen.has(key)) return false;
+        batchSeen.add(key);
+        return true;
+      });
+      if (unique.length === 0) {
         throw new Error('AI returned no valid questions.');
       }
-      return { questions: filtered, isOfflineFallback: false };
+      return { questions: unique, isOfflineFallback: false };
     } catch (err: unknown) {
       return {
         questions: getOfflineQuestions(selectedPeriods, count, excludeQuestions, tagFilter),
@@ -784,10 +806,18 @@ ${noteContent}`;
       });
 
       const parsed = safeParseArray(result.text || '[]', 'flashcards');
-      if (parsed.length === 0) {
+      // Two cards with the same front share one deck result, so keep only the first.
+      const seenFronts = new Set<string>();
+      const unique = parsed.filter((card) => {
+        const key = String(card.front ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (!key || seenFronts.has(key)) return false;
+        seenFronts.add(key);
+        return true;
+      });
+      if (unique.length === 0) {
         throw new Error('AI returned no valid flashcards.');
       }
-      return { cards: parsed, isOfflineFallback: false };
+      return { cards: unique, isOfflineFallback: false };
     } catch (err: unknown) {
       return {
         cards: getOfflineFlashcards(selectedPeriods, count, excludeFronts),
@@ -803,7 +833,7 @@ ${noteContent}`;
     userAnswer: string,
     context: string,
     modelSelection?: string
-  ): Promise<string> {
+  ): Promise<{ text: string; isFallback: boolean }> {
     try {
       const result = await callAIApi({
         contents: [
@@ -825,9 +855,12 @@ Use clean Markdown headings or bullets (under 180 words).`,
         modelSelection,
       });
       if (!result.text) throw new Error('Empty deep dive response');
-      return result.text;
+      return { text: result.text, isFallback: false };
     } catch {
-      return `**Correct Answer:** ${correctAnswer}\n\n${context}\n\n*Tip for the APUSH Exam:* Pay close attention to periodization and cause-and-effect relationships—distractor choices often shift events into the wrong era or confuse domestic and foreign policy impacts.`;
+      return {
+        text: `**Correct Answer:** ${correctAnswer}\n\n${context}\n\n*Tip for the APUSH Exam:* Pay close attention to periodization and cause-and-effect relationships—distractor choices often shift events into the wrong era or confuse domestic and foreign policy impacts.`,
+        isFallback: true,
+      };
     }
   },
 };

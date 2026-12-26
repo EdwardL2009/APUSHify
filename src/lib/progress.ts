@@ -1,5 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { CATEGORIES, type Category, type Question } from '../types';
 import { questionKey } from './mastery';
+import { registerCloudStore, scheduleCloudSave } from './cloud-sync';
+import { getLocalDateKey } from './utils';
 
 /**
  * Unit XP, answer history and diagnostic calculations.
@@ -224,6 +227,7 @@ export interface ProgressState {
   history: AnswerHistoryEntry[];
   questions: Record<string, QuestionProgress>;
   snapshots: Record<string, QuestionSnapshot>;
+  updatedAt: number;
 }
 
 const STORAGE_PREFIX = 'progress_v1_';
@@ -241,7 +245,7 @@ function storageKey(key: string): string {
 }
 
 function defaultState(): ProgressState {
-  return { xpByUnit: {}, history: [], questions: {}, snapshots: {} };
+  return { xpByUnit: {}, history: [], questions: {}, snapshots: {}, updatedAt: 0 };
 }
 
 function normalizeHistoryEntry(raw: unknown): AnswerHistoryEntry | null {
@@ -344,7 +348,16 @@ function normalizeState(raw: unknown): ProgressState {
     }
   }
 
-  return { xpByUnit, history, questions, snapshots };
+  return {
+    xpByUnit,
+    history,
+    questions,
+    snapshots,
+    updatedAt:
+      typeof data.updatedAt === 'number' && Number.isFinite(data.updatedAt)
+        ? data.updatedAt
+        : 0,
+  };
 }
 
 function loadState(key: string): ProgressState {
@@ -366,12 +379,26 @@ function getSnapshot(key: string): ProgressState {
   return state;
 }
 
+/** Latest stored progress for this user, even outside React. */
+export function getProgressSnapshot(uid?: string | null): ProgressState {
+  return getSnapshot(userKey(uid));
+}
+
 function emit(key: string) {
   listeners.get(key)?.forEach((listener) => listener());
 }
 
-function saveState(key: string, next: ProgressState) {
-  const trimmed: ProgressState = { ...next, history: next.history.slice(-MAX_HISTORY) };
+interface SaveStateOptions {
+  sync?: boolean;
+  touch?: boolean;
+}
+
+function saveState(key: string, next: ProgressState, options: SaveStateOptions = {}) {
+  const trimmed: ProgressState = {
+    ...next,
+    history: next.history.slice(-MAX_HISTORY),
+    updatedAt: options.touch === false ? next.updatedAt : Date.now(),
+  };
   states.set(key, trimmed);
   try {
     localStorage.setItem(storageKey(key), JSON.stringify(trimmed));
@@ -379,6 +406,9 @@ function saveState(key: string, next: ProgressState) {
     // Storage can be blocked; keep the in-memory state for this session.
   }
   emit(key);
+  if (options.sync !== false) {
+    scheduleCloudSave('progress', key);
+  }
 }
 
 function subscribe(key: string, listener: () => void): () => void {
@@ -518,6 +548,7 @@ export function recordAnswer(
     history: [...state.history, entry],
     questions: { ...state.questions, [qKey]: nextQuestion },
     snapshots: nextSnapshots,
+    updatedAt: state.updatedAt,
   });
 
   return {
@@ -775,3 +806,190 @@ export function computeUnitDiagnostics(
     previousAccuracyPercent,
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Review queue, repeat avoidance, and weekly activity                 */
+/* ------------------------------------------------------------------ */
+
+/** Saved missed questions for one or more units, oldest miss first. */
+export function buildReviewQuestions(state: ProgressState, unitIds: string[]): Question[] {
+  const inUnits = (unit: string) => unitIds.length === 0 || unitIds.includes(unit);
+  const due = Object.entries(state.questions)
+    .filter(([, progress]) => progress.needsReview && inUnits(progress.unit))
+    .sort((a, b) => a[1].lastAnsweredAt - b[1].lastAnsweredAt);
+
+  const questions: Question[] = [];
+  for (const [key, progress] of due) {
+    const snap = state.snapshots[key];
+    if (!snap || !snap.text || !Array.isArray(snap.options) || snap.options.length !== 4) continue;
+    if (!Number.isInteger(snap.correctAnswer) || snap.correctAnswer < 0 || snap.correctAnswer > 3) {
+      continue;
+    }
+    const category = CATEGORIES.includes(snap.category as Category)
+      ? (snap.category as Category)
+      : 'Other';
+    questions.push({
+      id: snap.id || `review-${key}`,
+      text: snap.text,
+      options: [...snap.options],
+      correctAnswer: snap.correctAnswer,
+      explanation: snap.explanation || 'Review the historical context for this question.',
+      unit: snap.unit || progress.unit,
+      category,
+      difficulty: snap.difficulty === 'Challenging' ? 'Challenging' : 'Simple',
+      skill: snap.skill ?? null,
+      theme: snap.theme ?? null,
+    });
+  }
+  return questions;
+}
+
+/** Recent answered questions for the selected units, newest first, to avoid repeats. */
+export function getRecentlySeenQuestionTexts(
+  state: ProgressState,
+  unitIds: string[] = [],
+  limit = 12
+): string[] {
+  const inUnits = (unit: string) => unitIds.length === 0 || unitIds.includes(unit);
+  const answered = Object.entries(state.questions)
+    .filter(([, progress]) => progress.attempts > 0 && inUnits(progress.unit))
+    .sort((a, b) => b[1].lastAnsweredAt - a[1].lastAnsweredAt);
+
+  const texts: string[] = [];
+  const seen = new Set<string>();
+  for (const [key] of answered) {
+    const text = state.snapshots[key]?.text?.trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    texts.push(text);
+    if (texts.length >= limit) break;
+  }
+  return texts;
+}
+
+export interface WeeklyActivityDay {
+  dateKey: string;
+  label: string;
+  count: number;
+  isToday: boolean;
+}
+
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** Questions answered this week, Monday through Sunday, in local time. */
+export function getWeeklyActivity(state: ProgressState, today: Date = new Date()): WeeklyActivityDay[] {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const weekday = (start.getDay() + 6) % 7; // Monday = 0
+  start.setDate(start.getDate() - weekday);
+
+  const counts = new Map<string, number>();
+  for (const entry of state.history) {
+    const date = new Date(entry.timestamp);
+    if (Number.isNaN(date.getTime())) continue;
+    const key = getLocalDateKey(date);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const todayKey = getLocalDateKey(today);
+  return WEEKDAY_LABELS.map((label, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const dateKey = getLocalDateKey(date);
+    return { dateKey, label, count: counts.get(dateKey) ?? 0, isToday: dateKey === todayKey };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Cloud sync                                                          */
+/* ------------------------------------------------------------------ */
+
+const CLOUD_PROGRESS_LIMIT = 700_000;
+
+/** Keep the cloud progress document under the Firestore 1 MiB document limit. */
+function fitProgressForCloud(state: ProgressState): ProgressState {
+  if (JSON.stringify(state).length <= CLOUD_PROGRESS_LIMIT) return state;
+
+  let next: ProgressState = { ...state, history: state.history.slice(-300) };
+  if (JSON.stringify(next).length <= CLOUD_PROGRESS_LIMIT) return next;
+
+  // Keep every snapshot that is still due, then the 150 most recent ones.
+  const orderedKeys = Object.keys(next.snapshots).sort(
+    (a, b) => (next.questions[b]?.lastAnsweredAt ?? 0) - (next.questions[a]?.lastAnsweredAt ?? 0)
+  );
+  const snapshots: Record<string, QuestionSnapshot> = {};
+  let recentKept = 0;
+  for (const key of orderedKeys) {
+    if (next.questions[key]?.needsReview) {
+      snapshots[key] = next.snapshots[key];
+    } else if (recentKept < 150) {
+      snapshots[key] = next.snapshots[key];
+      recentKept += 1;
+    }
+  }
+  return { ...next, snapshots };
+}
+
+function mergeProgressState(local: ProgressState, cloudRaw: unknown): ProgressState | null {
+  if (!cloudRaw || typeof cloudRaw !== 'object') return null;
+  const candidate = cloudRaw as Partial<ProgressState>;
+  if (
+    !candidate.xpByUnit &&
+    !Array.isArray(candidate.history) &&
+    !candidate.questions &&
+    !candidate.snapshots
+  ) {
+    return null;
+  }
+  const cloud = normalizeState(cloudRaw);
+
+  const xpByUnit: Record<string, number> = { ...cloud.xpByUnit };
+  for (const [unit, xp] of Object.entries(local.xpByUnit)) {
+    xpByUnit[unit] = Math.max(xpByUnit[unit] ?? 0, xp);
+  }
+
+  const historyById = new Map<string, AnswerHistoryEntry>();
+  for (const entry of [...cloud.history, ...local.history]) {
+    if (!historyById.has(entry.id)) historyById.set(entry.id, entry);
+  }
+  const history = Array.from(historyById.values())
+    .sort((a, b) => a.timestamp - b.timestamp)
+    .slice(-MAX_HISTORY);
+
+  const questions: Record<string, QuestionProgress> = {};
+  for (const key of new Set([...Object.keys(cloud.questions), ...Object.keys(local.questions)])) {
+    const localQuestion = local.questions[key];
+    const cloudQuestion = cloud.questions[key];
+    if (!localQuestion) {
+      questions[key] = cloudQuestion;
+    } else if (!cloudQuestion) {
+      questions[key] = localQuestion;
+    } else {
+      questions[key] =
+        cloudQuestion.lastAnsweredAt > localQuestion.lastAnsweredAt ? cloudQuestion : localQuestion;
+    }
+  }
+
+  return {
+    xpByUnit,
+    history,
+    questions,
+    snapshots: { ...cloud.snapshots, ...local.snapshots },
+    updatedAt: Math.max(local.updatedAt, cloud.updatedAt),
+  };
+}
+
+function hydrateProgressState(uid: string, merged: ProgressState): void {
+  saveState(userKey(uid), merged, { sync: false, touch: false });
+}
+
+registerCloudStore<ProgressState>({
+  kind: 'progress',
+  readLocal: (uid) => getProgressSnapshot(uid),
+  hydrate: hydrateProgressState,
+  merge: mergeProgressState,
+  isEmpty: (state) =>
+    state.history.length === 0 &&
+    Object.keys(state.xpByUnit).length === 0 &&
+    Object.keys(state.questions).length === 0,
+  prepareForCloud: fitProgressForCloud,
+});

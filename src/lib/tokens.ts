@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { getLocalDateKey } from './utils';
+import { registerCloudStore, scheduleCloudSave } from './cloud-sync';
 import {
   DEFAULT_LOOK,
   FREE_ITEM_IDS,
@@ -54,6 +55,7 @@ export interface MarloWallet {
   completedSessions: number;
   clearedReviews: number;
   events: TokenEvent[];
+  updatedAt: number;
 }
 
 const listeners = new Map<string, Set<() => void>>();
@@ -89,6 +91,7 @@ function defaultWallet(): MarloWallet {
     completedSessions: 0,
     clearedReviews: 0,
     events: [],
+    updatedAt: 0,
   };
 }
 
@@ -170,6 +173,10 @@ function normalize(raw: unknown): MarloWallet {
             Boolean(event) && typeof event === 'object' && typeof (event as TokenEvent).label === 'string'
         )
       : [],
+    updatedAt:
+      typeof data.updatedAt === 'number' && Number.isFinite(data.updatedAt)
+        ? data.updatedAt
+        : 0,
   };
 }
 
@@ -196,8 +203,17 @@ function emit(key: string) {
   listeners.get(key)?.forEach((listener) => listener());
 }
 
-function saveWallet(key: string, next: MarloWallet) {
-  const trimmed: MarloWallet = { ...next, events: next.events.slice(-30) };
+interface SaveWalletOptions {
+  sync?: boolean;
+  touch?: boolean;
+}
+
+function saveWallet(key: string, next: MarloWallet, options: SaveWalletOptions = {}) {
+  const trimmed: MarloWallet = {
+    ...next,
+    events: next.events.slice(-30),
+    updatedAt: options.touch === false ? next.updatedAt : Date.now(),
+  };
   wallets.set(key, trimmed);
   try {
     localStorage.setItem(storageKey(key), JSON.stringify(trimmed));
@@ -205,6 +221,9 @@ function saveWallet(key: string, next: MarloWallet) {
     // Storage can be blocked; keep the in-memory wallet for this session.
   }
   emit(key);
+  if (options.sync !== false) {
+    scheduleCloudSave('wallet', key);
+  }
 }
 
 function subscribe(key: string, listener: () => void): () => void {
@@ -399,3 +418,89 @@ export function equipItem(uid: string | null | undefined, item: MarloItem): bool
   saveWallet(key, { ...wallet, equipped: { ...wallet.equipped, [item.slot]: item.id } });
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* Cloud sync                                                          */
+/* ------------------------------------------------------------------ */
+
+function mergeWallets(local: MarloWallet, cloudRaw: unknown): MarloWallet | null {
+  if (!cloudRaw || typeof cloudRaw !== 'object') return null;
+  const candidate = cloudRaw as Partial<MarloWallet>;
+  if (
+    typeof candidate.balance !== 'number' &&
+    !Array.isArray(candidate.ownedItems) &&
+    !Array.isArray(candidate.events)
+  ) {
+    return null;
+  }
+  const cloud = normalize(cloudRaw);
+  const cloudIsNewer = cloud.updatedAt > local.updatedAt;
+  const base = cloudIsNewer ? cloud : local;
+  const other = cloudIsNewer ? local : cloud;
+
+  // Never lose a piece that was unlocked on either device.
+  const ownedSet = new Set<string>(FREE_ITEM_IDS);
+  for (const id of [...base.ownedItems, ...other.ownedItems]) addKnownItem(ownedSet, id);
+  const ownedItems = Array.from(ownedSet);
+
+  const equipped: MarloLook = { ...DEFAULT_LOOK };
+  for (const slot of MARLO_SLOTS) {
+    const item = getMarloItem(base.equipped[slot]);
+    if (item && item.slot === slot && isItemOwned(item, ownedItems)) equipped[slot] = item.id;
+  }
+
+  const daily =
+    local.daily.date === cloud.daily.date
+      ? {
+          date: local.daily.date,
+          answered: Math.max(local.daily.answered, cloud.daily.answered),
+          goalAwarded: local.daily.goalAwarded || cloud.daily.goalAwarded,
+        }
+      : local.daily.date > cloud.daily.date
+        ? local.daily
+        : cloud.daily;
+
+  const eventMap = new Map<string, TokenEvent>();
+  for (const event of [...cloud.events, ...local.events]) {
+    if (!eventMap.has(event.id)) eventMap.set(event.id, event);
+  }
+  const events = Array.from(eventMap.values())
+    .sort((a, b) => a.at - b.at)
+    .slice(-30);
+
+  return {
+    // Use the newer wallet's balance, so tokens spent on one device are not
+    // granted again by an older, higher balance from the other device.
+    balance: base.balance,
+    lifetime: Math.max(local.lifetime, cloud.lifetime),
+    ownedItems,
+    equipped,
+    daily,
+    milestones: Array.from(new Set([...cloud.milestones, ...local.milestones])),
+    clearedDecks: Array.from(new Set([...cloud.clearedDecks, ...local.clearedDecks])).slice(-60),
+    completedSessions: Math.max(local.completedSessions, cloud.completedSessions),
+    clearedReviews: Math.max(local.clearedReviews, cloud.clearedReviews),
+    events,
+    updatedAt: Math.max(local.updatedAt, cloud.updatedAt),
+  };
+}
+
+function hydrateWallet(uid: string, merged: MarloWallet): void {
+  saveWallet(userKey(uid), merged, { sync: false, touch: false });
+}
+
+registerCloudStore<MarloWallet>({
+  kind: 'wallet',
+  readLocal: (uid) => getSnapshot(userKey(uid)),
+  hydrate: hydrateWallet,
+  merge: mergeWallets,
+  isEmpty: (wallet) =>
+    wallet.balance === 0 &&
+    wallet.lifetime === 0 &&
+    wallet.completedSessions === 0 &&
+    wallet.clearedReviews === 0 &&
+    wallet.milestones.length === 0 &&
+    wallet.clearedDecks.length === 0 &&
+    wallet.events.length === 0 &&
+    wallet.daily.answered === 0,
+});

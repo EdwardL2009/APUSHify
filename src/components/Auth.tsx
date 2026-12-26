@@ -10,9 +10,10 @@ import { GlassButton } from './ui/glass';
 interface AuthProps {
   isDark: boolean;
   onThemeToggle: () => void;
+  onGuest: () => void;
 }
 
-export default function Auth({ isDark, onThemeToggle }: AuthProps) {
+export default function Auth({ isDark, onThemeToggle, onGuest }: AuthProps) {
   const [signingIn, setSigningIn] = useState(false);
 
   const handleLogin = async () => {
@@ -83,6 +84,21 @@ export default function Auth({ isDark, onThemeToggle }: AuthProps) {
             {signingIn ? 'Signing in...' : 'Continue with Google'}
             <ArrowRight size={17} />
           </GlassButton>
+
+          <GlassButton
+            variant="glass"
+            size="lg"
+            onClick={() => {
+              haptics.tap();
+              onGuest();
+            }}
+            className="mt-3 w-full"
+          >
+            Try a sample first
+          </GlassButton>
+          <p className="mt-2 text-xs text-muted-foreground">
+            No account needed. Try a few offline questions.
+          </p>
 
           <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
             Questions, cards, XP, and Marlo&apos;s wardrobe stay tied to your account.

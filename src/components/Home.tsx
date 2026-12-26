@@ -8,18 +8,26 @@ import { GlassButton } from './ui/glass';
 import Marlo from './Marlo';
 import { useMarloWallet } from '../lib/tokens';
 import { getLookName } from '../lib/wardrobe';
-import { getLevelInfo, summarizeProgress, useProgress } from '../lib/progress';
+import {
+  getLevelInfo,
+  getProgressSnapshot,
+  getRecentlySeenQuestionTexts,
+  summarizeProgress,
+  useProgress,
+} from '../lib/progress';
 import { useCalmMode } from '../lib/preferences';
 
 interface HomeProps {
   userProfile: UserProfile | null;
+  guest?: boolean;
   setActiveTab: (tab: AppTab) => void;
-  onJumpToUnitPractice: (unitId: string) => void;
+  onJumpToUnitPractice: (unitId: string, mode?: 'practice' | 'review') => void;
   onOpenWardrobe: () => void;
 }
 
 export default function Home({
   userProfile,
+  guest = false,
   setActiveTab,
   onJumpToUnitPractice,
   onOpenWardrobe,
@@ -87,10 +95,11 @@ export default function Home({
 
   const dueCount = nextReviewUnit?.due ?? 0;
 
-  // Have the next review set ready before the user taps the button.
+  // Have the next practice set ready before the user taps the button.
+  // Review sets use saved questions, and guests stay on offline questions.
   const nextReviewUnitId = nextReviewUnit?.id ?? null;
   useEffect(() => {
-    if (!nextReviewUnitId) return;
+    if (!nextReviewUnitId || guest || dueCount > 0) return;
     const periods = [nextReviewUnitId];
     let modelSelection: string | undefined;
     if (isUserAdmin(userProfile?.email, userProfile?.uid)) {
@@ -101,8 +110,9 @@ export default function Home({
       }
     }
     if (hasCachedQuestionBatch(periods, undefined, modelSelection)) return;
-    prefetchQuestionBatch(periods, undefined, modelSelection).catch(() => {});
-  }, [nextReviewUnitId, userProfile?.email, userProfile?.uid]);
+    const seen = getRecentlySeenQuestionTexts(getProgressSnapshot(userProfile?.uid), periods);
+    prefetchQuestionBatch(periods, undefined, modelSelection, seen).catch(() => {});
+  }, [nextReviewUnitId, dueCount, guest, userProfile?.email, userProfile?.uid]);
   const greeting = !nextReviewUnit
     ? "I'm Marlo. Want to start with five quick questions?"
     : dueCount > 0
@@ -154,16 +164,18 @@ export default function Home({
 
               <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
                 <span>Wearing {lookName}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptics.tap();
-                    onOpenWardrobe();
-                  }}
-                  className="font-medium text-accent hover:underline cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  Change look
-                </button>
+                {!guest && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      onOpenWardrobe();
+                    }}
+                    className="font-medium text-accent hover:underline cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    Change look
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -246,7 +258,7 @@ export default function Home({
               className="mt-4 sm:mt-5 w-full sm:w-auto"
               onClick={() => {
                 haptics.medium();
-                onJumpToUnitPractice(nextReviewUnit.id);
+                onJumpToUnitPractice(nextReviewUnit.id, dueCount > 0 ? 'review' : 'practice');
               }}
             >
               {dueCount > 0 ? `Review Unit ${nextReviewUnit.id}` : `Practice Unit ${nextReviewUnit.id}`}

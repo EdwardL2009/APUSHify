@@ -9,6 +9,7 @@ import {
   Plus,
   X,
   BookOpen,
+  Flag,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -18,7 +19,7 @@ import {
   UserProfile,
   isUserAdmin,
 } from '../types';
-import { auth, recordQuestionAttempt } from '../lib/firebase';
+import { auth, recordQuestionAttempt, reportQuestion } from '../lib/firebase';
 import { aiService } from '../lib/ai-services';
 import {
   clearCachedQuestionBatch,
@@ -28,6 +29,7 @@ import {
   prefetchQuestionBatch,
   takeCachedQuestionBatch,
 } from '../lib/question-loader';
+import { readCachedDeepDive, saveCachedDeepDive } from '../lib/question-cache';
 import { cn } from '../lib/utils';
 import { haptics } from '../lib/haptics';
 import { useCalmMode } from '../lib/preferences';
@@ -35,6 +37,9 @@ import { MAX_MASTERY, applyAnswer, questionKey } from '../lib/mastery';
 import {
   SKILL_LABELS,
   THEME_LABELS,
+  buildReviewQuestions,
+  getProgressSnapshot,
+  getRecentlySeenQuestionTexts,
   recordAnswer,
   type SkillTag,
   type ThemeTag,
@@ -54,8 +59,11 @@ interface TagFilter {
   theme: ThemeTag | null;
 }
 
+type SessionMode = 'practice' | 'review';
+
 interface MCQProps {
   userProfile: UserProfile | null;
+  guest?: boolean;
   launch: QuizLaunch | null;
   onClearLaunch: () => void;
   onReturnToProgress: () => void;
@@ -63,15 +71,17 @@ interface MCQProps {
 
 export default function MCQ({
   userProfile,
+  guest = false,
   launch,
   onClearLaunch,
   onReturnToProgress,
 }: MCQProps) {
+  const profileUid = userProfile?.uid;
   const isAdmin = isUserAdmin(
     userProfile?.email ?? auth.currentUser?.email,
     userProfile?.uid ?? auth.currentUser?.uid
   );
-  const wallet = useMarloWallet(userProfile?.uid);
+  const wallet = useMarloWallet(profileUid);
   const [calm] = useCalmMode();
   const reduceMotion = useReducedMotion();
   const stillMotion = calm || !!reduceMotion;
@@ -94,6 +104,7 @@ export default function MCQ({
   const [activeFilter, setActiveFilter] = useState<TagFilter>({ skill: null, theme: null });
   const [returnToProgress, setReturnToProgress] = useState(false);
   const [xpAwarded, setXpAwarded] = useState(0);
+  const [sessionMode, setSessionMode] = useState<SessionMode>('practice');
 
   const [loading, setLoading] = useState(false);
   const handledLaunchRef = useRef<number | null>(null);
@@ -101,11 +112,14 @@ export default function MCQ({
   const prefetchedForCountRef = useRef(0);
   const offlineSessionRef = useRef(false);
   const pickerSelectionChosenRef = useRef(false);
+  const deepDiveRequestRef = useRef(0);
   const [cachedBatch, setCachedBatch] = useState<Question[]>([]);
   const [isPrefetching, setIsPrefetching] = useState(false);
   const [appending, setAppending] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const [deepDiveText, setDeepDiveText] = useState<string | null>(null);
+  const [reportedIds, setReportedIds] = useState<Set<string>>(new Set());
+  const [reporting, setReporting] = useState(false);
 
   const handleModelChange = (val: string) => {
     pickerSelectionChosenRef.current = true;
@@ -126,11 +140,13 @@ export default function MCQ({
       setIsPrefetching(true);
       try {
         const excludeTexts = existingQuestions.map((q) => q.text);
+        const seenTexts = getRecentlySeenQuestionTexts(getProgressSnapshot(profileUid), periods);
         const { questions: nextFive, isOfflineFallback } = await prefetchNextQuestionBatch(
           periods,
           filter,
           isAdmin ? modelSelection : undefined,
-          excludeTexts
+          excludeTexts,
+          seenTexts
         );
         // Drop the result if a newer session started while this one loaded.
         if (requestId === prefetchRequestRef.current && !isOfflineFallback && nextFive.length > 0) {
@@ -144,12 +160,11 @@ export default function MCQ({
         }
       }
     },
-    [isAdmin, modelSelection]
+    [isAdmin, modelSelection, profileUid]
   );
 
   const startSession = useCallback(
     async (periodsOverride?: string[], filterOverride?: TagFilter) => {
-      if (!auth.currentUser) return;
       const activePeriods = periodsOverride ?? selectedPeriods;
       const filter = filterOverride ?? activeFilter;
       haptics.medium();
@@ -158,9 +173,13 @@ export default function MCQ({
       setIsPrefetching(false);
       prefetchedForCountRef.current = 0;
       offlineSessionRef.current = false;
+      setSessionMode('practice');
       setLoading(true);
       setCachedBatch([]);
       setDeepDiveText(null);
+      setExplaining(false);
+      deepDiveRequestRef.current += 1;
+      setReportedIds(new Set());
       setMarloState('idle');
       setXpAwarded(0);
 
@@ -174,7 +193,8 @@ export default function MCQ({
         if (cached) {
           generated = cached;
         } else {
-          const batch = await prefetchQuestionBatch(activePeriods, filter, modelArg);
+          const seenTexts = getRecentlySeenQuestionTexts(getProgressSnapshot(profileUid), activePeriods);
+          const batch = await prefetchQuestionBatch(activePeriods, filter, modelArg, seenTexts);
           // The batch was prefetched for this start. It is used now, so remove the copy.
           clearCachedQuestionBatch(activePeriods, filter, modelArg);
           generated = batch.questions;
@@ -196,9 +216,12 @@ export default function MCQ({
         offlineSessionRef.current = isOfflineFallback;
 
         if (isOfflineFallback) {
-          toast.info('Using offline questions.', {
-            description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
-          });
+          toast.info(
+            guest ? 'Using offline sample questions. Sign in for AI questions.' : 'Using offline questions.',
+            {
+              description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+            }
+          );
         } else {
           toast.success(`Loaded ${generated.length} questions.`);
         }
@@ -208,10 +231,46 @@ export default function MCQ({
         setLoading(false);
       }
     },
-    [selectedPeriods, activeFilter, isAdmin, modelSelection]
+    [selectedPeriods, activeFilter, isAdmin, modelSelection, profileUid, guest]
   );
 
-  // Handle launches from Home (unit practice) and Progress (focus diagnostics).
+  // Serve the saved questions that were missed. No AI call is needed.
+  const startReviewSession = useCallback(
+    (units: string[]) => {
+      haptics.medium();
+      prefetchRequestRef.current += 1;
+      setIsPrefetching(false);
+      prefetchedForCountRef.current = 0;
+      offlineSessionRef.current = false;
+      pickerSelectionChosenRef.current = false;
+      setCachedBatch([]);
+      setDeepDiveText(null);
+      setExplaining(false);
+      deepDiveRequestRef.current += 1;
+      setReportedIds(new Set());
+      setMarloState('idle');
+      setXpAwarded(0);
+
+      const due = buildReviewQuestions(getProgressSnapshot(profileUid), units);
+      if (due.length === 0) {
+        setQuestions([]);
+        setSessionMode('practice');
+        toast.info('No questions are due for review right now.');
+        return;
+      }
+
+      setSessionMode('review');
+      setQuestions(due);
+      setCurrentIndex(0);
+      setSelectedOption(null);
+      setIsAnswered(false);
+      setScore(0);
+      toast.success(`Reviewing ${due.length} due ${due.length === 1 ? 'question' : 'questions'}.`);
+    },
+    [profileUid]
+  );
+
+  // Handle launches from Home (unit practice or review) and Progress (focus drills).
   useEffect(() => {
     if (!launch || handledLaunchRef.current === launch.id) return;
     handledLaunchRef.current = launch.id;
@@ -223,8 +282,12 @@ export default function MCQ({
     setActiveFilter(filter);
     setReturnToProgress(launch.returnTo === 'progress');
     onClearLaunch();
-    startSession(launch.units, filter);
-  }, [launch, onClearLaunch, startSession]);
+    if (launch.mode === 'review') {
+      startReviewSession(launch.units);
+    } else {
+      startSession(launch.units, filter);
+    }
+  }, [launch, onClearLaunch, startSession, startReviewSession]);
 
   // Warm the cache for a chosen unit or focus before the user taps Start.
   // "All units" and a just-finished session wait, so unused batches do not spend tokens.
@@ -235,7 +298,8 @@ export default function MCQ({
     const modelArg = isAdmin ? modelSelection : undefined;
     if (hasCachedQuestionBatch(selectedPeriods, activeFilter, modelArg)) return;
     const timer = window.setTimeout(() => {
-      prefetchQuestionBatch(selectedPeriods, activeFilter, modelArg).catch(() => {});
+      const seenTexts = getRecentlySeenQuestionTexts(getProgressSnapshot(profileUid), selectedPeriods);
+      prefetchQuestionBatch(selectedPeriods, activeFilter, modelArg, seenTexts).catch(() => {});
     }, 500);
     return () => window.clearTimeout(timer);
   }, [
@@ -246,12 +310,13 @@ export default function MCQ({
     activeFilter,
     isAdmin,
     modelSelection,
+    profileUid,
   ]);
 
   // Prefetch the next 5 questions when 3 remain in the loaded set (question 3 of 5),
-  // so short sessions do not fetch an extra batch.
+  // so short sessions do not fetch an extra batch. Review sessions use saved questions.
   useEffect(() => {
-    if (loading || isPrefetching || offlineSessionRef.current) return;
+    if (loading || isPrefetching || offlineSessionRef.current || sessionMode === 'review') return;
     if (questions.length === 0 || cachedBatch.length > 0) return;
     if (questions.length - currentIndex > 3) return;
     if (prefetchedForCountRef.current === questions.length) return;
@@ -260,6 +325,7 @@ export default function MCQ({
   }, [
     loading,
     isPrefetching,
+    sessionMode,
     questions,
     currentIndex,
     cachedBatch.length,
@@ -269,7 +335,7 @@ export default function MCQ({
   ]);
 
   const handleLoadMore = async () => {
-    if (appending || isPrefetching || !auth.currentUser) return;
+    if (appending || isPrefetching || sessionMode === 'review') return;
     setAppending(true);
     haptics.tap();
 
@@ -284,6 +350,7 @@ export default function MCQ({
     }
 
     try {
+      const seenTexts = getRecentlySeenQuestionTexts(getProgressSnapshot(profileUid), selectedPeriods);
       const {
         questions: generated,
         isOfflineFallback,
@@ -292,7 +359,8 @@ export default function MCQ({
         selectedPeriods,
         activeFilter,
         isAdmin ? modelSelection : undefined,
-        questions.map((q) => q.text)
+        questions.map((q) => q.text),
+        seenTexts
       );
       if (generated.length === 0) {
         toast.info('No more matching questions right now.');
@@ -301,9 +369,12 @@ export default function MCQ({
       const next = [...questions, ...generated];
       setQuestions(next);
       if (isOfflineFallback) {
-        toast.info('Using offline questions.', {
-          description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
-        });
+        toast.info(
+          guest ? 'Using offline sample questions. Sign in for AI questions.' : 'Using offline questions.',
+          {
+            description: isAdmin ? fallbackReason?.slice(0, 160) : undefined,
+          }
+        );
       } else {
         toast.success(`Loaded ${generated.length} more questions.`);
       }
@@ -316,7 +387,7 @@ export default function MCQ({
 
   const handleAnswer = useCallback(
     async (optionIndex: number) => {
-      if (isAnswered || !auth.currentUser || !questions[currentIndex]) return;
+      if (isAnswered || !questions[currentIndex]) return;
       const currentQ = questions[currentIndex];
       const isCorrect = optionIndex === currentQ.correctAnswer;
 
@@ -326,16 +397,16 @@ export default function MCQ({
       setMarloState(isCorrect ? 'happy' : 'encouraging');
 
       const key = questionKey(currentQ.text, currentQ.unit);
-      const nextMastery = applyAnswer(key, isCorrect, userProfile?.uid);
+      const nextMastery = applyAnswer(key, isCorrect, profileUid);
 
-      const xpResult = recordAnswer(userProfile?.uid, {
+      const xpResult = recordAnswer(profileUid, {
         questionId: currentQ.id,
         questionText: currentQ.text,
         unit: currentQ.unit,
         correct: isCorrect,
         skill: currentQ.skill ?? null,
         theme: currentQ.theme ?? null,
-        source: 'practice',
+        source: sessionMode === 'review' ? 'review' : 'practice',
         snapshot: {
           id: currentQ.id,
           text: currentQ.text,
@@ -354,10 +425,10 @@ export default function MCQ({
         toast.success(`Unit ${currentQ.unit} reached Level ${xpResult.levelAfter}.`);
       }
 
-      const daily = recordPracticeAnswer(userProfile?.uid);
+      const daily = recordPracticeAnswer(profileUid);
       let milestoneEarned = 0;
       if (isCorrect && nextMastery >= MAX_MASTERY) {
-        milestoneEarned = awardMasteryMilestone(userProfile?.uid, key);
+        milestoneEarned = awardMasteryMilestone(profileUid, key);
       }
 
       if (isCorrect) {
@@ -378,13 +449,26 @@ export default function MCQ({
         });
       }
 
-      try {
-        await recordQuestionAttempt(auth.currentUser.uid, userProfile, currentQ, isCorrect);
-      } catch {
-        toast.error('Could not sync attempt to cloud.');
+      const cloudUser = auth.currentUser;
+      if (cloudUser) {
+        try {
+          const streakResult = await recordQuestionAttempt(
+            cloudUser.uid,
+            userProfile,
+            currentQ,
+            isCorrect
+          );
+          if (streakResult.usedFreeze) {
+            toast.info('Streak freeze used.', {
+              description: `Your ${streakResult.streak}-day streak is safe.`,
+            });
+          }
+        } catch {
+          toast.error('Could not sync attempt to cloud.');
+        }
       }
     },
-    [isAnswered, questions, currentIndex, userProfile]
+    [isAnswered, questions, currentIndex, userProfile, profileUid, sessionMode]
   );
 
   const handleExit = useCallback(() => {
@@ -394,9 +478,13 @@ export default function MCQ({
     offlineSessionRef.current = false;
     pickerSelectionChosenRef.current = false;
     setIsPrefetching(false);
+    setSessionMode('practice');
     setQuestions([]);
     setCachedBatch([]);
     setDeepDiveText(null);
+    setExplaining(false);
+    deepDiveRequestRef.current += 1;
+    setReportedIds(new Set());
     setMarloState('idle');
     setXpAwarded(0);
     setIsAnswered(false);
@@ -417,13 +505,18 @@ export default function MCQ({
       setSelectedOption(null);
       setIsAnswered(false);
       setDeepDiveText(null);
+      setExplaining(false);
+      deepDiveRequestRef.current += 1;
       setXpAwarded(0);
     } else {
       const totalQuestions = questions.length;
-      const earned = awardPracticeSession(userProfile?.uid, totalQuestions);
-      toast.success('Session complete', {
-        description:
-          earned > 0
+      const isReview = sessionMode === 'review';
+      // Review sessions do not pay session tokens, so repeating a review cannot farm them.
+      const earned = isReview ? 0 : awardPracticeSession(profileUid, totalQuestions);
+      toast.success(isReview ? 'Review complete' : 'Session complete', {
+        description: isReview
+          ? `You got ${score} of ${totalQuestions} right. Missed questions stay due.`
+          : earned > 0
             ? `You answered ${score} of ${totalQuestions} correctly. +${earned} tokens earned.`
             : `You answered ${score} of ${totalQuestions} correctly.`,
       });
@@ -432,9 +525,13 @@ export default function MCQ({
       offlineSessionRef.current = false;
       pickerSelectionChosenRef.current = false;
       setIsPrefetching(false);
+      setSessionMode('practice');
       setQuestions([]);
       setCachedBatch([]);
       setDeepDiveText(null);
+      setExplaining(false);
+      deepDiveRequestRef.current += 1;
+      setReportedIds(new Set());
       setXpAwarded(0);
       if (returnToProgress) {
         setReturnToProgress(false);
@@ -447,7 +544,8 @@ export default function MCQ({
     currentIndex,
     questions.length,
     score,
-    userProfile?.uid,
+    profileUid,
+    sessionMode,
     returnToProgress,
     onReturnToProgress,
   ]);
@@ -455,7 +553,14 @@ export default function MCQ({
   const handleDeepDive = async () => {
     const currentQ = questions[currentIndex];
     if (!currentQ || selectedOption === null || explaining) return;
+    const qKey = questionKey(currentQ.text, currentQ.unit);
+    const cached = readCachedDeepDive(profileUid, qKey, selectedOption);
+    if (cached) {
+      setDeepDiveText(cached);
+      return;
+    }
     haptics.tap();
+    const requestId = ++deepDiveRequestRef.current;
     setExplaining(true);
     try {
       const detail = await aiService.getDetailedExplanation(
@@ -465,11 +570,38 @@ export default function MCQ({
         currentQ.explanation,
         isAdmin ? modelSelection : undefined
       );
-      setDeepDiveText(detail);
+      // Ignore a late answer if the session moved on to another question.
+      if (requestId !== deepDiveRequestRef.current) return;
+      setDeepDiveText(detail.text);
+      if (!detail.isFallback) {
+        saveCachedDeepDive(profileUid, qKey, selectedOption, detail.text);
+      }
     } catch {
-      toast.error('Could not load Deep Dive.');
+      if (requestId === deepDiveRequestRef.current) {
+        toast.error('Could not load Deep Dive.');
+      }
     } finally {
-      setExplaining(false);
+      if (requestId === deepDiveRequestRef.current) {
+        setExplaining(false);
+      }
+    }
+  };
+
+  const handleReport = async () => {
+    const currentQ = questions[currentIndex];
+    const cloudUser = auth.currentUser;
+    if (!currentQ || !cloudUser || reporting || reportedIds.has(currentQ.id)) return;
+    setReporting(true);
+    haptics.tap();
+    try {
+      await reportQuestion(cloudUser.uid, currentQ, selectedOption);
+      setReportedIds((prev) => new Set(prev).add(currentQ.id));
+      haptics.success();
+      toast.success('Report sent. Thanks for helping.');
+    } catch {
+      toast.error('Could not send the report.');
+    } finally {
+      setReporting(false);
     }
   };
 
@@ -545,7 +677,7 @@ export default function MCQ({
           ) : undefined
         }
         model={
-          isAdmin
+          isAdmin && !guest
             ? { value: modelSelection, onChange: handleModelChange }
             : undefined
         }
@@ -584,6 +716,9 @@ export default function MCQ({
   const displayState: MarloState = explaining ? 'thinking' : marloState;
   const loadingNextBatch = isPrefetching && cachedBatch.length === 0;
   const batchBusy = appending || loadingNextBatch;
+  const isReview = sessionMode === 'review';
+  // Guests use the small offline pool, so loading more would repeat questions.
+  const canLoadMore = !isReview && !guest;
 
   return (
     <div className="max-w-3xl mx-auto space-y-5">
@@ -597,32 +732,37 @@ export default function MCQ({
           <span className="text-xs text-muted-foreground tabular-nums">
             {score} correct
           </span>
+          {isReview && (
+            <span className="text-xs font-semibold text-accent">Review</span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
-          <GlassButton
-            variant="glass"
-            size="sm"
-            onClick={handleLoadMore}
-            disabled={batchBusy}
-            title="Append 5 more unique questions"
-            className="whitespace-nowrap"
-          >
-            {batchBusy ? (
-              <RotateCw size={14} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Plus size={14} aria-hidden="true" />
-            )}
-            <span>
-              {cachedBatch.length > 0
-                ? 'Add 5 ready'
-                : loadingNextBatch
-                  ? 'Loading 5…'
-                  : 'Load 5 more'}
-            </span>
-          </GlassButton>
+          {canLoadMore && (
+            <GlassButton
+              variant="glass"
+              size="sm"
+              onClick={handleLoadMore}
+              disabled={batchBusy}
+              title="Append 5 more unique questions"
+              className="whitespace-nowrap"
+            >
+              {batchBusy ? (
+                <RotateCw size={14} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Plus size={14} aria-hidden="true" />
+              )}
+              <span>
+                {cachedBatch.length > 0
+                  ? 'Add 5 ready'
+                  : loadingNextBatch
+                    ? 'Loading 5…'
+                    : 'Load 5 more'}
+              </span>
+            </GlassButton>
+          )}
           <GlassButton variant="ghost" size="sm" onClick={handleExit} className="whitespace-nowrap">
-            <X size={15} aria-hidden="true" /> Exit
+            <X size={15} /> Exit
           </GlassButton>
         </div>
       </div>
@@ -630,7 +770,7 @@ export default function MCQ({
       {/* Progress bar */}
       <div className="h-1.5 w-full rounded-full bg-accent-track overflow-hidden">
         <motion.div
-          className="h-full bg-accent-fill rounded-full"
+          className="h-full bg-accent-fill"
           initial={false}
           animate={{ width: `${progressPct}%` }}
           transition={{ duration: stillMotion ? 0 : 0.3 }}
@@ -753,8 +893,24 @@ export default function MCQ({
                         +{xpAwarded} XP
                       </span>
                     )}
-                    {cachedBatch.length > 0 && (
+                    {cachedBatch.length > 0 && canLoadMore && (
                       <span className="text-xs text-muted-foreground">5 more ready</span>
+                    )}
+                    {!guest && (
+                      <button
+                        type="button"
+                        onClick={handleReport}
+                        disabled={reporting || reportedIds.has(currentQ.id)}
+                        aria-label={
+                          reportedIds.has(currentQ.id)
+                            ? 'Question reported'
+                            : 'Report a problem with this question'
+                        }
+                        className="text-xs font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:pointer-events-none"
+                      >
+                        <Flag size={12} aria-hidden="true" />
+                        {reportedIds.has(currentQ.id) ? 'Reported' : 'Report'}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -796,19 +952,31 @@ export default function MCQ({
 
               <div className="flex flex-col sm:flex-row gap-3">
                 <GlassButton size="lg" onClick={handleNext} className="w-full sm:w-auto sm:flex-1">
-                  {currentIndex === questions.length - 1 ? 'Finish Session' : 'Next Question'}
+                  {currentIndex === questions.length - 1
+                    ? isReview
+                      ? 'Finish Review'
+                      : 'Finish Session'
+                    : 'Next Question'}
                   <ChevronRight size={18} />
                 </GlassButton>
 
-                {currentIndex === questions.length - 1 && (
+                {currentIndex === questions.length - 1 && canLoadMore && (
                   <GlassButton
                     variant="glass"
                     size="lg"
                     onClick={handleLoadMore}
-                    disabled={appending}
+                    disabled={batchBusy}
                   >
-                    <Plus size={18} />
-                    Load 5 More
+                    {batchBusy ? (
+                      <RotateCw size={18} className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Plus size={18} aria-hidden="true" />
+                    )}
+                    {cachedBatch.length > 0
+                      ? 'Add 5 Ready'
+                      : loadingNextBatch
+                        ? 'Loading 5…'
+                        : 'Load 5 More'}
                   </GlassButton>
                 )}
               </div>

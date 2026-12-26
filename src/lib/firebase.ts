@@ -162,12 +162,17 @@ export async function signInWithGoogle() {
   }
 }
 
+export interface StudyActivityResult {
+  streak: number;
+  usedFreeze: boolean;
+}
+
 export async function recordQuestionAttempt(
   uid: string,
   userProfile: UserProfile | null,
   question: Question,
   isCorrect: boolean
-) {
+): Promise<StudyActivityResult> {
   const userRef = doc(db, 'users', uid);
   const logsRef = collection(db, `users/${uid}/logs`);
 
@@ -192,7 +197,9 @@ export async function recordQuestionAttempt(
   const catKey = question.category.replace(/ /g, '_');
   const streakInfo = computeNextStreak(
     userProfile?.streak ?? 0,
-    userProfile?.stats?.lastStudyDate
+    userProfile?.stats?.lastStudyDate,
+    new Date(),
+    userProfile?.streakFreezeDate
   );
 
   const updates: Record<string, any> = {
@@ -211,20 +218,59 @@ export async function recordQuestionAttempt(
   if (streakInfo.changed || (userProfile?.streak ?? 0) === 0) {
     updates.streak = streakInfo.streak;
   }
+  if (streakInfo.usedFreeze && streakInfo.streakFreezeDate) {
+    updates.streakFreezeDate = streakInfo.streakFreezeDate;
+  }
 
   await updateDoc(userRef, updates);
+  return { streak: streakInfo.streak, usedFreeze: streakInfo.usedFreeze };
 }
 
-export async function recordStudyActivity(uid: string, userProfile: UserProfile | null) {
+export async function recordStudyActivity(
+  uid: string,
+  userProfile: UserProfile | null
+): Promise<StudyActivityResult> {
   const streakInfo = computeNextStreak(
     userProfile?.streak ?? 0,
-    userProfile?.stats?.lastStudyDate
+    userProfile?.stats?.lastStudyDate,
+    new Date(),
+    userProfile?.streakFreezeDate
   );
-  if (!streakInfo.changed && (userProfile?.streak ?? 0) > 0) return;
+  if (!streakInfo.changed && (userProfile?.streak ?? 0) > 0) {
+    return { streak: streakInfo.streak, usedFreeze: false };
+  }
 
   const userRef = doc(db, 'users', uid);
-  await updateDoc(userRef, {
+  const updates: Record<string, any> = {
     streak: streakInfo.streak,
     'stats.lastStudyDate': streakInfo.lastStudyDate,
+  };
+  if (streakInfo.usedFreeze && streakInfo.streakFreezeDate) {
+    updates.streakFreezeDate = streakInfo.streakFreezeDate;
+  }
+  await updateDoc(userRef, updates);
+  return { streak: streakInfo.streak, usedFreeze: streakInfo.usedFreeze };
+}
+
+/** Send a report for a bad question. Admins can read reports in Firestore. */
+export async function reportQuestion(
+  uid: string,
+  question: Question,
+  reportedAnswer?: number | null
+): Promise<void> {
+  await addDoc(collection(db, 'reports'), {
+    userId: uid,
+    questionId: question.id ?? '',
+    questionText: question.text,
+    options: question.options,
+    correctAnswer: question.correctAnswer,
+    explanation: question.explanation,
+    unit: question.unit,
+    category: question.category,
+    difficulty: question.difficulty,
+    skill: question.skill ?? null,
+    theme: question.theme ?? null,
+    reportedAnswer: reportedAnswer ?? null,
+    createdAt: serverTimestamp(),
   });
 }

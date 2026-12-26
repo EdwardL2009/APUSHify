@@ -17,9 +17,11 @@ interface DiagnosticSheetProps {
   unit: ApushUnitMeta | null;
   levelInfo: LevelInfo | null;
   diagnostics: UnitDiagnostics | null;
+  dueCount?: number;
   onClose: () => void;
   onLaunchSkill: (tag: SkillTag) => void;
   onLaunchTheme: (tag: ThemeTag) => void;
+  onStartReview?: () => void;
 }
 
 /**
@@ -32,9 +34,11 @@ export default function DiagnosticSheet({
   unit,
   levelInfo,
   diagnostics,
+  dueCount = 0,
   onClose,
   onLaunchSkill,
   onLaunchTheme,
+  onStartReview,
 }: DiagnosticSheetProps) {
   const reduceMotion = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -214,7 +218,7 @@ export default function DiagnosticSheet({
               </button>
             </div>
 
-            {/* Accuracy only appears here, inside the unit drill-down. */}
+            {/* Unit accuracy appears inside the unit drill-down. */}
             <div id="diagnostic-sheet-caption" className="mt-5 pt-5 border-t border-border">
               <p className="text-xs font-medium text-muted-foreground">Accuracy</p>
               {diagnostics.accuracyPercent === null ? (
@@ -231,6 +235,20 @@ export default function DiagnosticSheet({
                 </>
               )}
             </div>
+
+            {dueCount > 0 && onStartReview && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/25 bg-accent-tint px-4 py-3">
+                <p className="text-sm text-foreground">
+                  <span className="font-semibold text-accent tabular-nums">
+                    {dueCount} {dueCount === 1 ? 'question' : 'questions'} due
+                  </span>{' '}
+                  from your last practice.
+                </p>
+                <GlassButton size="sm" onClick={onStartReview}>
+                  Review {dueCount === 1 ? 'it' : 'them'}
+                </GlassButton>
+              </div>
+            )}
 
             {focusSkill || focusTheme ? (
               <div className="mt-5 rounded-xl bg-[var(--flat-fill)] p-4 sm:p-5 space-y-4">

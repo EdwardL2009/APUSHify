@@ -31,7 +31,7 @@ service cloud.firestore {
       return resource.data;
     }
 
-    // 1. Shared Notes Collection
+    // 1. Shared Notes Collection (read: any signed-in user, write: admins only)
     match /notes/{noteId} {
       function isValidNote(data) {
         return data.userId is string &&
@@ -42,7 +42,8 @@ service cloud.firestore {
       }
 
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && isValidNote(incoming());
+      allow create, update: if isAdmin() && isValidNote(incoming());
+      allow delete: if isAdmin();
     }
 
     // 1.5 Connection Test Endpoint
@@ -62,9 +63,26 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidUser(incoming());
       allow update: if isOwner(userId) && (
         // Allow updating any of these fields as long as they are self-consistent
-        incoming().diff(existing()).affectedKeys().hasAny(['name', 'photoURL', 'school', 'streak', 'stats']) ||
-        isAdmin()
+        incoming().diff(existing()).affectedKeys().hasAny([
+          'name',
+          'photoURL',
+          'school',
+          'streak',
+          'streakFreezeDate',
+          'stats'
+        ]) || isAdmin()
       );
+
+      // Cloud study data: progress, token wallet, mastery, and saved decks.
+      // Only the owner can read or write each 1-document state store.
+      match /state/{stateId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) &&
+          stateId in ['progress', 'wallet', 'mastery', 'decks'] &&
+          incoming().updatedAt is number &&
+          incoming().data is map;
+        allow delete: if false;
+      }
 
       // Flashcards Subcollection
       match /flashcards/{cardId} {
@@ -78,6 +96,22 @@ service cloud.firestore {
         allow create: if isOwner(userId);
         allow delete: if isOwner(userId) || isAdmin();
       }
+    }
+
+    // 3. Question reports (signed-in users create, admins read)
+    match /reports/{reportId} {
+      function isValidReport(data) {
+        return data.userId is string &&
+               data.questionText is string &&
+               data.unit is string &&
+               data.questionText.size() <= 4000;
+      }
+
+      allow create: if isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        isValidReport(incoming());
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
     }
   }
 }

@@ -13,25 +13,92 @@ export function getLocalDateKey(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const STREAK_FREEZE_COOLDOWN_DAYS = 7;
+
+function parseDateKey(key?: string): Date | null {
+  if (!key) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Whole days from one local date key to another, or null for a bad key. */
+export function daysBetweenDateKeys(fromKey?: string, toKey?: string): number | null {
+  const from = parseDateKey(fromKey);
+  const to = parseDateKey(toKey);
+  if (!from || !to) return null;
+  const fromUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const toUtc = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  return Math.round((toUtc - fromUtc) / DAY_MS);
+}
+
+export interface StreakFreezeStatus {
+  available: boolean;
+  daysUntil: number;
+}
+
+/** One streak freeze is ready again 7 days after it was last used. */
+export function getStreakFreezeStatus(
+  lastFreezeDate?: string,
+  today: Date = new Date()
+): StreakFreezeStatus {
+  const days = daysBetweenDateKeys(lastFreezeDate, getLocalDateKey(today));
+  if (days === null || days >= STREAK_FREEZE_COOLDOWN_DAYS) {
+    return { available: true, daysUntil: 0 };
+  }
+  return { available: false, daysUntil: Math.max(0, STREAK_FREEZE_COOLDOWN_DAYS - days) };
+}
+
+export interface NextStreakResult {
+  streak: number;
+  lastStudyDate: string;
+  changed: boolean;
+  usedFreeze: boolean;
+  streakFreezeDate?: string;
+}
+
 export function computeNextStreak(
   currentStreak: number = 0,
   lastStudyDate?: string,
-  today: Date = new Date()
-): { streak: number; lastStudyDate: string; changed: boolean } {
+  today: Date = new Date(),
+  lastFreezeDate?: string
+): NextStreakResult {
   const todayKey = getLocalDateKey(today);
   if (lastStudyDate === todayKey) {
-    return { streak: Math.max(1, currentStreak), lastStudyDate: todayKey, changed: false };
+    return {
+      streak: Math.max(1, currentStreak),
+      lastStudyDate: todayKey,
+      changed: false,
+      usedFreeze: false,
+    };
   }
 
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const yesterdayKey = getLocalDateKey(yesterday);
+  const safeStreak = Math.max(0, Math.floor(currentStreak || 0));
+  const gap = daysBetweenDateKeys(lastStudyDate, todayKey);
 
-  if (lastStudyDate === yesterdayKey) {
-    return { streak: currentStreak + 1, lastStudyDate: todayKey, changed: true };
+  if (gap === 1) {
+    return {
+      streak: safeStreak + 1,
+      lastStudyDate: todayKey,
+      changed: true,
+      usedFreeze: false,
+    };
   }
 
-  return { streak: 1, lastStudyDate: todayKey, changed: true };
+  // Exactly one missed day: a ready freeze keeps the streak alive.
+  if (gap === 2 && safeStreak >= 1 && getStreakFreezeStatus(lastFreezeDate, today).available) {
+    return {
+      streak: safeStreak + 1,
+      lastStudyDate: todayKey,
+      changed: true,
+      usedFreeze: true,
+      streakFreezeDate: todayKey,
+    };
+  }
+
+  return { streak: 1, lastStudyDate: todayKey, changed: true, usedFreeze: false };
 }
 
 export function normalizeUnit(raw: unknown): string {
